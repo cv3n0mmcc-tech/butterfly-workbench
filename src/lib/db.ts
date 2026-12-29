@@ -334,7 +334,8 @@ export function createWorkbenchDb(customDbPath?: string) {
           },
           {
             questionId: qRows[2]?.id ?? 3,
-            labelCode: qRows[2]?.label_code ?? "用户为什么想买我推销的东西？",
+            labelCode: qRows[2]?.label_code ?? "c",
+            questionText: qRows[2]?.question_text ?? "用户为什么想买我推销的东西？",
             answer:
               "把非刚需摆件重新定义为“每天陪伴自己的桌面情绪资产”与“送出去绝对不会被闲置的小众礼物”，并用礼盒手写卡细节打消了送礼不够隆重的顾虑。",
           },
@@ -390,7 +391,8 @@ export function createWorkbenchDb(customDbPath?: string) {
           },
           {
             questionId: qRows[2]?.id ?? 3,
-            labelCode: qRows[2]?.label_code ?? "用户为什么想买我推销的东西？",
+            labelCode: qRows[2]?.label_code ?? "c",
+            questionText: qRows[2]?.question_text ?? "用户为什么想买我推销的东西？",
             answer:
               "通过“独立拉丁学名铭牌 + 物种科普档案卡”把商品从普通装饰画抬升为“私人迷你自然博物展”，买来自留显品味，送人有故事可讲。",
           },

@@ -495,30 +495,47 @@ export function HotspotDigest({
                         <strong style={{ fontSize: "0.9rem" }}>
                           产品推销逻辑深度问答（{item.answers.length} 问）
                         </strong>
-                        <button
-                          type="button"
-                          className="wb-btn wb-btn-ghost wb-btn-sm"
-                          disabled={isReanalyzing}
-                          onClick={() => void handleReanalyze(item)}
-                        >
-                          <RefreshCw size={13} />
-                          {isReanalyzing ? "重新拆解中..." : "按最新问题重拆"}
-                        </button>
+                        <div style={{ display: "flex", gap: "0.4rem" }}>
+                          <button
+                            type="button"
+                            className="wb-btn wb-btn-ghost wb-btn-sm"
+                            onClick={onOpenQuestionBank}
+                          >
+                            <ListChecks size={13} />
+                            增删改问题
+                          </button>
+                          <button
+                            type="button"
+                            className="wb-btn wb-btn-ghost wb-btn-sm"
+                            disabled={isReanalyzing}
+                            onClick={() => void handleReanalyze(item)}
+                          >
+                            <RefreshCw size={13} />
+                            {isReanalyzing ? "重新拆解中..." : "按最新问题重拆"}
+                          </button>
+                        </div>
                       </div>
 
-                      {item.answers.map((ans, idx) => (
+                      {item.answers.map((ans, idx) => {
+                        const live = questions.find((q) => q.id === ans.questionId);
+                        const label =
+                          live?.labelCode ||
+                          (ans.labelCode && ans.labelCode.length <= 2
+                            ? ans.labelCode
+                            : String.fromCharCode(97 + idx));
+                        const text = ans.questionText || live?.questionText || "（该问题已被删除）";
+                        return (
                         <div key={`${item.id}-q-${ans.questionId}-${idx}`} className="wb-qa-item">
                           <div className="wb-qa-q">
-                            <span className="wb-qa-badge">
-                              {ans.labelCode || String.fromCharCode(97 + idx)}
-                            </span>
-                            <span>{ans.questionText}</span>
+                            <span className="wb-qa-badge">{label}</span>
+                            <span>{text}</span>
                           </div>
                           <p style={{ fontSize: "0.855rem", color: "var(--ink-secondary)" }}>
                             {ans.answer}
                           </p>
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
 
                     {/* Right: Migrated Butterfly Specimen Copy */}

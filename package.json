@@ -28,13 +28,5 @@
     "typescript": "^5",
     "vitest": "^5.1.2"
   },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "better-sqlite3",
-      "protobufjs",
-      "esbuild",
-      "sharp"
-    ]
-  },
   "packageManager": "pnpm@12.21.0"
 }

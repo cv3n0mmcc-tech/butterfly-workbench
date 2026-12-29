@@ -85,19 +85,19 @@ export function readUploadedImage(
     throw new InvalidUploadError("非法图片文件名");
   }
   const dir = uploadDir || getDefaultUploadDir();
-  const resolvedDir = path.resolve(dir);
-  const fullPath = path.resolve(dir, filename);
+  const resolvedDir = path.resolve(/*turbopackIgnore: true*/ dir);
+  const fullPath = path.resolve(/*turbopackIgnore: true*/ dir, filename);
 
   if (!fullPath.startsWith(`${resolvedDir}${path.sep}`)) {
     throw new InvalidUploadError("非法图片路径访问");
   }
-  if (!fs.existsSync(fullPath)) {
+  if (!fs.existsSync(/*turbopackIgnore: true*/ fullPath)) {
     throw new InvalidUploadError("图片不存在或已被移除");
   }
 
   const ext = path.extname(filename).toLowerCase();
   const mimeType = EXT_TO_MIME[ext] || "image/jpeg";
-  const buffer = fs.readFileSync(fullPath);
+  const buffer = fs.readFileSync(/*turbopackIgnore: true*/ fullPath);
 
   return {
     buffer,

@@ -123,25 +123,44 @@ describe("Cross-industry hotspot collector & anti-entertainment filter", () => {
           reason: "长久保存自然礼赠心智与蝴蝶标本高度相通",
         },
       ]),
-      analyzeHotspotSellingLogic: vi.fn().mockImplementation(async ({ hotspot, questions }) => ({
-        industryTag: hotspot.industryTag || "家居器物",
-        promotedProduct: hotspot.promotedProduct || "热销好物",
-        sellingFormula: "氛围反差钩子 + 场景代入 + 礼赠收口",
-        answers: questions
-          .filter((q) => q.isEnabled)
-          .map((q) => ({
-            questionId: q.id,
-            labelCode: q.labelCode,
-            questionText: q.questionText,
-            answer: `针对「${hotspot.title}」关于${q.labelCode}的拆解结论`,
-          })),
-        recommendedCopy: {
-          titles: ["迁移生成的蝴蝶标本文案标题🦋"],
-          body: "迁移生成的正文（正规人工繁育非保护物种）",
-          tags: ["蝴蝶标本"],
-          migrationNote: "复用器物光影与礼赠逻辑",
-        },
-      })),
+      analyzeHotspotSellingLogic: vi
+        .fn()
+        .mockImplementation(
+          async ({
+            hotspot,
+            questions,
+          }: {
+            hotspot: {
+              title: string;
+              industryTag?: string;
+              promotedProduct?: string;
+            };
+            questions: Array<{
+              id: number;
+              labelCode: string;
+              questionText: string;
+              isEnabled: boolean;
+            }>;
+          }) => ({
+            industryTag: hotspot.industryTag || "家居器物",
+            promotedProduct: hotspot.promotedProduct || "热销好物",
+            sellingFormula: "氛围反差钩子 + 场景代入 + 礼赠收口",
+            answers: questions
+              .filter((q) => q.isEnabled)
+              .map((q) => ({
+                questionId: q.id,
+                labelCode: q.labelCode,
+                questionText: q.questionText,
+                answer: `针对「${hotspot.title}」关于${q.labelCode}的拆解结论`,
+              })),
+            recommendedCopy: {
+              titles: ["迁移生成的蝴蝶标本文案标题🦋"],
+              body: "迁移生成的正文（正规人工繁育非保护物种）",
+              tags: ["蝴蝶标本"],
+              migrationNote: "复用器物光影与礼赠逻辑",
+            },
+          })
+        ),
       chatInspirationTurn: vi.fn(),
     };
 
@@ -178,25 +197,38 @@ describe("Cross-industry hotspot collector & anti-entertainment filter", () => {
       generateFromScreenshots: vi.fn(),
       rewriteDraft: vi.fn(),
       filterProductHotspotCandidates: vi.fn(),
-      analyzeHotspotSellingLogic: vi.fn().mockImplementation(async ({ questions }) => ({
-        industryTag: "香薰家居礼盒",
-        promotedProduct: "晶石扩香",
-        sellingFormula: "更新后的四问推销公式",
-        answers: questions
-          .filter((q) => q.isEnabled)
-          .map((q) => ({
-            questionId: q.id,
-            labelCode: q.labelCode,
-            questionText: q.questionText,
-            answer: `最新回答：${q.questionText}`,
-          })),
-        recommendedCopy: {
-          titles: ["重拆后的蝴蝶标本新标题"],
-          body: "重拆后的正文（人工繁育非保护物种）",
-          tags: ["蝴蝶标本"],
-          migrationNote: "按4个问题重拆迁移",
-        },
-      })),
+      analyzeHotspotSellingLogic: vi
+        .fn()
+        .mockImplementation(
+          async ({
+            questions,
+          }: {
+            questions: Array<{
+              id: number;
+              labelCode: string;
+              questionText: string;
+              isEnabled: boolean;
+            }>;
+          }) => ({
+            industryTag: "香薰家居礼盒",
+            promotedProduct: "晶石扩香",
+            sellingFormula: "更新后的四问推销公式",
+            answers: questions
+              .filter((q) => q.isEnabled)
+              .map((q) => ({
+                questionId: q.id,
+                labelCode: q.labelCode,
+                questionText: q.questionText,
+                answer: `最新回答：${q.questionText}`,
+              })),
+            recommendedCopy: {
+              titles: ["重拆后的蝴蝶标本新标题"],
+              body: "重拆后的正文（人工繁育非保护物种）",
+              tags: ["蝴蝶标本"],
+              migrationNote: "按4个问题重拆迁移",
+            },
+          })
+        ),
       chatInspirationTurn: vi.fn(),
     };
 

@@ -31,7 +31,7 @@ const COMPLIANCE_RULES: RuleDefinition[] = [
     suggestion: "严禁提及野外捕捉或保护物种，请明确标注“正规人工繁育农场出品 / 非保护物种”",
   },
   {
-    category: "platform_ inducement",
+    category: "platform_inducement",
     severity: "medium",
     pattern: /加我微信|私信领福利|VX[:：]|薇信|淘宝搜|闲鱼搜/g,
     reason: "含站外导流诱导敏感词，易触发小红书商业导流限流",

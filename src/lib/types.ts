@@ -144,7 +144,7 @@ export interface ChatSession {
   messages?: ChatMessage[];
 }
 
-export type ComplianceCategory = "extreme_word" | "wildlife_risk" | "platform_ inducement";
+export type ComplianceCategory = "extreme_word" | "wildlife_risk" | "platform_inducement";
 
 export interface ComplianceFinding {
   category: ComplianceCategory;

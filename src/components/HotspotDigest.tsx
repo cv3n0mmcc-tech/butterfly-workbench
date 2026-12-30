@@ -182,130 +182,115 @@ export function HotspotDigest({
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "1.15rem" }}>
-      {/* Top Control Panel */}
+    <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+      {/* Clean Single-Row Control Bar */}
       <section
         className="wb-card"
         aria-label="每日热点定量抓取与问题库控制"
         style={{
+          padding: "0.9rem 1.25rem",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          gap: "1rem",
+          gap: "0.85rem",
           flexWrap: "wrap",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "0.9rem", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "0.65rem", flexWrap: "wrap" }}>
           <div
-            className="wb-card-subtle"
             style={{
               display: "inline-flex",
               alignItems: "center",
-              gap: "0.5rem",
-              padding: "0.35rem 0.65rem",
+              gap: "0.35rem",
+              fontSize: "0.84rem",
+              color: "var(--ink-secondary)",
             }}
           >
-            <span style={{ fontSize: "0.825rem", fontWeight: 500 }}>每日规定获取：</span>
+            <span>每日</span>
             <button
               type="button"
               className="wb-btn wb-btn-ghost wb-btn-sm"
-              style={{ padding: "0.15rem 0.35rem", minHeight: "24px" }}
+              style={{ padding: "0.1rem 0.3rem", minHeight: "24px" }}
               disabled={settings.dailyHotspotLimit <= 1}
               onClick={() => onUpdateDailyLimit(settings.dailyHotspotLimit - 1)}
               aria-label="减少每日热点数量"
             >
               <Minus size={13} />
             </button>
-            <strong style={{ fontSize: "0.95rem", minWidth: "1.4rem", textAlign: "center" }}>
+            <strong style={{ color: "var(--ink-primary)", minWidth: "1.2rem", textAlign: "center" }}>
               {settings.dailyHotspotLimit}
             </strong>
             <button
               type="button"
               className="wb-btn wb-btn-ghost wb-btn-sm"
-              style={{ padding: "0.15rem 0.35rem", minHeight: "24px" }}
+              style={{ padding: "0.1rem 0.3rem", minHeight: "24px" }}
               disabled={settings.dailyHotspotLimit >= 20}
               onClick={() => onUpdateDailyLimit(settings.dailyHotspotLimit + 1)}
               aria-label="增加每日热点数量"
             >
               <Plus size={13} />
             </button>
-            <span className="wb-hint">条（今日已自动入库 {todayAutoCount} 条）</span>
+            <span>条</span>
+            <span className="wb-hint">（今日 {todayAutoCount}/{settings.dailyHotspotLimit}）</span>
           </div>
 
           <button
             type="button"
             id="btn-fetch-daily-hotspots"
-            className="wb-btn wb-btn-primary"
+            className="wb-btn wb-btn-primary wb-btn-sm"
             disabled={fetchingDaily}
-            onClick={() => void onFetchDaily()}
+            onClick={() => {
+              if (!settings.hasActiveApiKey) {
+                onMissingApiKey();
+                return;
+              }
+              void onFetchDaily();
+            }}
           >
-            <Sparkles size={15} />
-            {fetchingDaily
-              ? "正在拉取跨行业好物并拆解..."
-              : todayAutoCount < settings.dailyHotspotLimit
-              ? `获取并补齐今日热点（差 ${settings.dailyHotspotLimit - todayAutoCount} 条）`
-              : "检查今日热点"}
+            <Sparkles size={14} />
+            {fetchingDaily ? "抓取拆解中..." : "立即抓取今日热点"}
           </button>
 
           <button
             type="button"
-            className="wb-btn"
+            className="wb-btn wb-btn-ghost wb-btn-sm"
             disabled={fetchingDaily}
-            onClick={() => void onFetchDaily(2)}
+            onClick={() => {
+              if (!settings.hasActiveApiKey) {
+                onMissingApiKey();
+                return;
+              }
+              void onFetchDaily(2);
+            }}
           >
-            <PlusCircle size={15} />
-            额外再抓 2 条
+            <PlusCircle size={14} />
+            再抓 2 条
           </button>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: "0.55rem", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", flexWrap: "wrap" }}>
           <button
             type="button"
             id="btn-open-manual-hotspot"
-            className="wb-btn"
+            className="wb-btn wb-btn-ghost wb-btn-sm"
             onClick={onOpenManualImport}
           >
-            <Plus size={15} />
-            手动录入爆款案例
+            <Plus size={14} />
+            手动录入
           </button>
           <button
             type="button"
             id="btn-open-question-bank"
-            className="wb-btn wb-btn-soft"
+            className="wb-btn wb-btn-soft wb-btn-sm"
             onClick={onOpenQuestionBank}
           >
-            <ListChecks size={15} />
-            管理我的拆解问题库（已启用 {enabledQuestionCount} 问）
+            <ListChecks size={14} />
+            问题库（{enabledQuestionCount}）
           </button>
         </div>
       </section>
 
-      {/* Active Questions Summary Strip */}
-      <div
-        className="wb-card-subtle"
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: "0.75rem",
-          flexWrap: "wrap",
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
-          <span className="wb-hint" style={{ fontWeight: 600 }}>
-            当前生效拆解维度（严格剔除泛娱乐八卦）：
-          </span>
-          {questions
-            .filter((q) => q.isEnabled)
-            .map((q) => (
-              <span key={q.id} className="wb-pill wb-pill-forest">
-                {q.labelCode}. {q.questionText}
-              </span>
-            ))}
-        </div>
-      </div>
-
-      {/* Search & Filter Bar */}
+      {/* Quiet Search & Filter Bar */}
       <search
         style={{
           display: "flex",
@@ -315,21 +300,20 @@ export function HotspotDigest({
           flexWrap: "wrap",
         }}
       >
-        <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }}>
+        <div className="wb-chip-row">
           {(
             [
-              { key: "all", label: `全部案例 (${hotspots.length})` },
-              { key: "video", label: "高热带货视频" },
-              { key: "article", label: "爆品消费文章" },
-              { key: "manual", label: "手动精选" },
+              { key: "all", label: `全部 (${hotspots.length})` },
+              { key: "video", label: "视频" },
+              { key: "article", label: "文章" },
+              { key: "manual", label: "手动录入" },
             ] as const
           ).map((tab) => (
             <button
               key={tab.key}
               type="button"
-              className={`wb-btn wb-btn-sm ${
-                sourceFilter === tab.key ? "wb-btn-soft" : "wb-btn-ghost"
-              }`}
+              className="wb-quiet-chip"
+              data-active={sourceFilter === tab.key ? "true" : "false"}
               onClick={() => setSourceFilter(tab.key)}
             >
               {tab.label}
@@ -340,11 +324,11 @@ export function HotspotDigest({
             <select
               aria-label="按行业筛选"
               className="wb-select"
-              style={{ width: "auto", paddingBlock: "0.28rem", fontSize: "0.8125rem" }}
+              style={{ width: "auto", padding: "0.2rem 0.55rem", fontSize: "0.78rem", borderColor: "var(--border-hairline)" }}
               value={industryFilter}
               onChange={(e) => setIndustryFilter(e.target.value)}
             >
-              <option value="all">全部跨界行业</option>
+              <option value="all">全部行业</option>
               {industries.map((ind) => (
                 <option key={ind} value={ind}>
                   {ind}
@@ -354,7 +338,7 @@ export function HotspotDigest({
           ) : null}
         </div>
 
-        <div style={{ position: "relative", minWidth: "260px" }}>
+        <div style={{ position: "relative", minWidth: "230px" }}>
           <label htmlFor="hotspot-search-input" className="visually-hidden">
             搜索产品或卖货公式
           </label>

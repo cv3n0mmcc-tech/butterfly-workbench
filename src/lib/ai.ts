@@ -895,6 +895,111 @@ export function createAIEngine(deps?: {
   }
 
   /**
+   * Iterative AI Title Refinement:
+   * Takes a generated/edited title + user's optimization instruction (+ optional hook logic & body)
+   * and returns 4 refined butterfly specimen titles + a concise optimization rationale.
+   */
+  async function refineTitleWithAI(params: {
+    currentTitle: string;
+    instruction: string;
+    hookBreakdown?: ScreenshotHookBreakdown | null;
+    bodyContext?: string;
+    agent: AgentDefinition;
+    config: ResolvedAIConfig;
+  }): Promise<{
+    rationale: string;
+    titleOptions: ImitatedTitleOption[];
+    titles: string[];
+  }> {
+    const cleanTitle = params.currentTitle.trim();
+    const cleanInstruction = params.instruction.trim();
+    if (!cleanTitle) {
+      throw new Error("请先生成或输入一个标题，再让 AI 继续优化");
+    }
+    if (!cleanInstruction) {
+      throw new Error("请输入您希望 AI 如何修改优化标题的要求");
+    }
+
+    const schema = {
+      type: "object",
+      properties: {
+        rationale: {
+          type: "string",
+          description: "用一句话简明说明本轮按要求优化了标题的哪处钩子或表达",
+        },
+        titleOptions: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              title: {
+                type: "string",
+                description: "优化后的蝴蝶标本小红书标题（≤20字）",
+              },
+              angle: {
+                type: "string",
+                description: "2–4字简短角度标签（如：悬念升级、真人感、礼赠心智、极简金句）",
+              },
+              hookMatch: {
+                type: "string",
+                description: "简短说明这条优化标题的亮点或点击钩子强化点",
+              },
+            },
+            required: ["title", "angle", "hookMatch"],
+          },
+        },
+      },
+      required: ["rationale", "titleOptions"],
+    };
+
+    const hookContext = params.hookBreakdown
+      ? formatHookBreakdownSummary(params.hookBreakdown)
+      : "";
+
+    const systemInstruction = buildAgentSystemInstruction(
+      params.agent,
+      "你的当前任务是：基于运营者已有的蝴蝶标本小红书标题与具体修改意见，继续迭代优化，输出 4 个更贴合要求、更具点击欲的精选标题（每条严格控制在 20 字以内，杜绝极限违禁词）。严格输出合法 JSON。"
+    );
+
+    const prompt = [
+      `【当前待优化标题】${cleanTitle}`,
+      `【运营者的修改优化要求】${cleanInstruction}`,
+      hookContext ? `【需保留呼应的图文点击勾子逻辑】\n${hookContext}` : "",
+      params.bodyContext?.trim()
+        ? `【当前正文参考（供保持一致）】\n${params.bodyContext.trim().slice(0, 420)}`
+        : "",
+      "请严格按运营者的修改要求，输出 4 条不同微妙侧重的优化标题（≤20字）以及一句优化说明。请直接输出 JSON：{ rationale, titleOptions: [{ title, angle, hookMatch }] }。",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+
+    const raw = await invokeLLM({
+      config: params.config,
+      mode: "text",
+      systemInstruction,
+      prompt,
+      jsonSchema: schema,
+    });
+
+    const parsed = extractJsonObject<{
+      rationale?: string;
+      titleOptions?: Array<Partial<ImitatedTitleOption> | string>;
+      titles?: string[];
+    }>(raw);
+
+    const { titleOptions, titles } = normalizeTitleOptions(
+      parsed.titleOptions,
+      parsed.titles
+    );
+
+    return {
+      rationale: (parsed.rationale || "已按您的要求完成标题迭代优化。").trim(),
+      titleOptions,
+      titles,
+    };
+  }
+
+  /**
    * Real AI Image Editing for user-shot Butterfly Specimen photos.
    */
   async function editPostImage(params: {
@@ -1359,6 +1464,7 @@ export function createAIEngine(deps?: {
     analyzeScreenshotAndImitateTitles,
     expandCopyFromTitle,
     generateFromScreenshots,
+    refineTitleWithAI,
     editPostImage,
     rewriteDraft,
     filterProductHotspotCandidates,

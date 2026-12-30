@@ -186,6 +186,52 @@ describe("3-Step Screenshot Hook Imitation, Photo Editing & Dual-Protocol AI Eng
     expect(step3.tags).toContain("蝴蝶标本");
   });
 
+  it("refines a generated title iteratively with user instruction while keeping hook logic", async () => {
+    const geminiCall = vi.fn().mockResolvedValue(
+      JSON.stringify({
+        rationale: "压缩至14字并强化送闺蜜礼物的仪式感钩子",
+        titleOptions: [
+          {
+            title: "送闺蜜一只不会凋谢的蓝闪蝶🦋",
+            angle: "送礼心智",
+            hookMatch: "14字精炼直击送礼不撞款",
+          },
+          {
+            title: "闺蜜拆盒尖叫的会发光蝴蝶框✨",
+            angle: "悬念反差",
+            hookMatch: "强化拆盒瞬间情绪与发光钩子",
+          },
+        ],
+      })
+    );
+
+    const engine = createAIEngine({ geminiCall });
+    const config = resolveAIConfig({
+      ...BASE_SETTINGS,
+      geminiApiKey: "test-gemini-key",
+    });
+
+    const refined = await engine.refineTitleWithAI({
+      currentTitle: "把一整片雨林的晨光，装进书桌一角🦋",
+      instruction: "改成送闺蜜生日礼物角度，15字以内",
+      hookBreakdown: {
+        extractedTitle: "原帖标题",
+        imageHook: "窗边侧逆光特写",
+        titleHook: "发光悬念",
+        synergyLogic: "光影+悬念配合引流",
+        reusableFormula: "光影图+反差标题",
+      },
+      agent: DEFAULT_AGENT_DEFINITION,
+      config,
+    });
+
+    expect(geminiCall).toHaveBeenCalledTimes(1);
+    expect(geminiCall.mock.calls[0][0].prompt).toContain("送闺蜜生日礼物");
+    expect(geminiCall.mock.calls[0][0].prompt).toContain("光影+悬念配合引流");
+    expect(refined.titles).toHaveLength(2);
+    expect(refined.rationale).toContain("送闺蜜");
+  });
+
   it("edits user-shot butterfly specimen photos via Gemini Nano Banana and OpenAI-compatible /images/edits", async () => {
     const geminiImageCall = vi.fn().mockResolvedValue({
       base64: Buffer.from("edited-png-bytes").toString("base64"),

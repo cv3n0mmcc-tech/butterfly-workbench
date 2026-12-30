@@ -110,6 +110,7 @@ describe("Cross-industry hotspot collector & anti-entertainment filter", () => {
       analyzeScreenshotAndImitateTitles: vi.fn(),
       expandCopyFromTitle: vi.fn(),
       generateFromScreenshots: vi.fn(),
+      refineTitleWithAI: vi.fn(),
       editPostImage: vi.fn(),
       rewriteDraft: vi.fn(),
       filterProductHotspotCandidates: vi.fn().mockResolvedValue([
@@ -200,6 +201,7 @@ describe("Cross-industry hotspot collector & anti-entertainment filter", () => {
       analyzeScreenshotAndImitateTitles: vi.fn(),
       expandCopyFromTitle: vi.fn(),
       generateFromScreenshots: vi.fn(),
+      refineTitleWithAI: vi.fn(),
       editPostImage: vi.fn(),
       rewriteDraft: vi.fn(),
       filterProductHotspotCandidates: vi.fn(),

@@ -48,35 +48,12 @@ export interface InitialWorkbenchData {
   chatSessions: ChatSession[];
 }
 
-const TAB_META: Record<
-  WorkbenchTab,
-  { title: string; subtitle: string }
-> = {
-  screenshot: {
-    title: "平台截图仿写 · 图文点击勾子拆解与文案扩展",
-    subtitle:
-      "拆解参考帖「标题 + 图」配合吸引用户点击进入的勾子逻辑 → 仿写蝴蝶标本标题 → 继而扩展完整小红书文案",
-  },
-  photos: {
-    title: "帖子配图工坊 · 实拍上传与 AI 按要求调整图片",
-    subtitle:
-      "上传您自己拍摄的蝴蝶标本帖子配图，输入光线、背景、色调或构图要求，由 AI 精修出图并支持原图对比与版本回溯",
-  },
-  hotspots: {
-    title: "每日跨界卖货逻辑日报",
-    subtitle:
-      "严格剔除泛娱乐八卦，每日定量拆解跨行业好物视频与文章的推销逻辑（支持自定义问题库增删改查）并输出标本迁移文案",
-  },
-  chat: {
-    title: "AI 灵感共创对话室",
-    subtitle:
-      "与蝴蝶标本内容创作 Agent 对话碰撞选题、构思与配图画面，右侧实时同步并可在线编辑小红书帖子成稿",
-  },
-  drafts: {
-    title: "统一草稿内容库",
-    subtitle:
-      "集中管理截图仿写、卖货日报与灵感对话产出的所有稿件，支持状态流转、合规检查与一键复制发布",
-  },
+const TAB_TITLE: Record<WorkbenchTab, string> = {
+  screenshot: "截图仿写",
+  photos: "帖子配图",
+  hotspots: "卖货日报",
+  chat: "灵感共创",
+  drafts: "草稿库",
 };
 
 export function WorkbenchApp({
@@ -126,7 +103,7 @@ export function WorkbenchApp({
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => {
       setToastMessage(null);
-    }, 3600);
+    }, 3400);
   }, []);
 
   const handleMissingApiKey = useCallback(() => {
@@ -150,7 +127,7 @@ export function WorkbenchApp({
         setHotspots(res.items);
         setTodayAutoCount(res.todayAutoCount);
         if (res.added.length > 0) {
-          notify(`成功获取并拆解 ${res.added.length} 条跨行业产品卖货热点`);
+          notify(`已获取并拆解 ${res.added.length} 条跨界卖货热点`);
         } else if (res.skippedReason) {
           notify(res.skippedReason);
         }
@@ -192,7 +169,7 @@ export function WorkbenchApp({
         body: JSON.stringify({ dailyHotspotLimit: clamped }),
       });
       setSettings(updated);
-      notify(`已将每日热点获取数量设为 ${clamped} 条`);
+      notify(`每日热点数量已设为 ${clamped} 条`);
     } catch (err) {
       notify((err as Error).message || "更新每日数量失败");
     }
@@ -200,22 +177,19 @@ export function WorkbenchApp({
 
   return (
     <div className="wb-shell">
-      {/* Left Minimalist Navigation Sidebar */}
+      {/* Slim Left Sidebar */}
       <aside className="wb-sidebar">
         <div>
           <div className="wb-brand">
             <img
               src="/images/morpho-emblem.jpg"
-              alt="蓝闪蝶标本徽标"
+              alt="蝶语徽标"
               className="wb-brand-thumb"
             />
-            <div>
-              <h1 className="wb-brand-title">蝶语工作台</h1>
-              <p className="wb-brand-sub">蝴蝶标本内容创作 Agent</p>
-            </div>
+            <h1 className="wb-brand-title">蝶语</h1>
           </div>
 
-          <nav aria-label="主功能导航">
+          <nav aria-label="主导航">
             <ul className="wb-nav-list">
               <li>
                 <button
@@ -226,7 +200,7 @@ export function WorkbenchApp({
                   onClick={() => setActiveTab("screenshot")}
                 >
                   <span className="wb-nav-btn-left">
-                    <Camera size={17} />
+                    <Camera size={16} />
                     <span>截图仿写</span>
                   </span>
                 </button>
@@ -240,10 +214,10 @@ export function WorkbenchApp({
                   onClick={() => setActiveTab("photos")}
                 >
                   <span className="wb-nav-btn-left">
-                    <ImageIcon size={17} />
+                    <ImageIcon size={16} />
                     <span>帖子配图</span>
                   </span>
-                  <span className="wb-pill">{photos.length}</span>
+                  <span className="wb-nav-count">{photos.length}</span>
                 </button>
               </li>
               <li>
@@ -255,10 +229,10 @@ export function WorkbenchApp({
                   onClick={() => setActiveTab("hotspots")}
                 >
                   <span className="wb-nav-btn-left">
-                    <Flame size={17} />
-                    <span>卖货逻辑日报</span>
+                    <Flame size={16} />
+                    <span>卖货日报</span>
                   </span>
-                  <span className="wb-pill">
+                  <span className="wb-nav-count">
                     {todayAutoCount}/{settings.dailyHotspotLimit}
                   </span>
                 </button>
@@ -272,7 +246,7 @@ export function WorkbenchApp({
                   onClick={() => setActiveTab("chat")}
                 >
                   <span className="wb-nav-btn-left">
-                    <MessageSquare size={17} />
+                    <MessageSquare size={16} />
                     <span>灵感共创</span>
                   </span>
                 </button>
@@ -286,10 +260,10 @@ export function WorkbenchApp({
                   onClick={() => setActiveTab("drafts")}
                 >
                   <span className="wb-nav-btn-left">
-                    <FileText size={17} />
-                    <span>草稿内容库</span>
+                    <FileText size={16} />
+                    <span>草稿库</span>
                   </span>
-                  <span className="wb-pill">{drafts.length}</span>
+                  <span className="wb-nav-count">{drafts.length}</span>
                 </button>
               </li>
             </ul>
@@ -304,10 +278,9 @@ export function WorkbenchApp({
             onClick={() => setAgentDialogOpen(true)}
           >
             <span className="wb-nav-btn-left">
-              <Bot size={16} />
+              <Bot size={15} />
               <span>Agent 定义</span>
             </span>
-            <span className="wb-pill wb-pill-forest">已启用</span>
           </button>
           <button
             type="button"
@@ -319,48 +292,35 @@ export function WorkbenchApp({
             }}
           >
             <span className="wb-nav-btn-left">
-              <Settings size={16} />
-              <span>AI 接口设置</span>
+              <Settings size={15} />
+              <span>AI 设置</span>
             </span>
           </button>
         </div>
       </aside>
 
-      {/* Main Content Canvas */}
+      {/* Quiet Single-Line Topbar + Main Canvas */}
       <main className="wb-main">
         <header className="wb-topbar">
-          <div className="wb-topbar-heading">
-            <h2 className="wb-topbar-title">{TAB_META[activeTab].title}</h2>
-            <p className="wb-topbar-desc">{TAB_META[activeTab].subtitle}</p>
-          </div>
+          <h2 className="wb-topbar-title">{TAB_TITLE[activeTab]}</h2>
 
           <div className="wb-topbar-actions">
             <button
               type="button"
               id="topbar-agent-btn"
-              className="wb-btn wb-btn-sm wb-btn-soft"
+              className="wb-btn wb-btn-ghost wb-btn-sm"
               title={settings.agentDefinition.name}
               onClick={() => setAgentDialogOpen(true)}
             >
-              <Bot size={14} />
+              <Bot size={14} style={{ color: "var(--accent-forest)" }} />
               <span>蝴蝶标本创作 Agent</span>
             </button>
 
             <button
               type="button"
-              className="wb-btn wb-btn-sm"
-              onClick={() => setActiveTab("hotspots")}
-            >
-              <Flame size={14} style={{ color: "var(--accent-amber)" }} />
-              今日热点 {todayAutoCount} / {settings.dailyHotspotLimit}
-            </button>
-
-            <button
-              type="button"
               id="topbar-ai-status-btn"
-              className={`wb-btn wb-btn-sm ${
-                settings.hasActiveApiKey ? "wb-btn-soft" : ""
-              }`}
+              className="wb-btn wb-btn-sm"
+              style={{ borderColor: "var(--border-hairline)" }}
               onClick={() => {
                 setHighlightMissingKey(!settings.hasActiveApiKey);
                 setSettingsOpen(true);
@@ -376,7 +336,7 @@ export function WorkbenchApp({
               />
               {settings.hasActiveApiKey
                 ? settings.activeModelDisplay
-                : `${settings.activeModelDisplay}（配置密钥）`}
+                : "配置 API Key"}
             </button>
           </div>
         </header>
@@ -405,7 +365,7 @@ export function WorkbenchApp({
               onPhotosChanged={setPhotos}
               onUseAsCover={(url) => {
                 setActiveCoverUrl(url);
-                notify("已设为当前帖子封面预览，可在「截图仿写」和「灵感共创」的手机预览中使用");
+                notify("已设为当前帖子封面预览");
               }}
               onMissingApiKey={handleMissingApiKey}
               onNotify={notify}
@@ -428,12 +388,12 @@ export function WorkbenchApp({
                 setDrafts((prev) => [draft, ...prev]);
                 setFocusedDraftId(draft.id);
                 setActiveTab("drafts");
-                notify("已生成草稿并打开在线编辑器");
+                notify("已生成草稿并打开编辑器");
               }}
               onSendToChat={(hotspot) => {
                 setPreselectedChatHotspot(hotspot);
                 setActiveTab("chat");
-                notify(`已将「${hotspot.industryTag}」卖货逻辑挂载到灵感对话室`);
+                notify(`已挂载「${hotspot.industryTag}」卖货逻辑`);
               }}
               onMissingApiKey={handleMissingApiKey}
               onNotify={notify}
@@ -445,6 +405,7 @@ export function WorkbenchApp({
               sessions={chatSessions}
               photos={photos}
               hotspots={hotspots}
+              hasActiveApiKey={settings.hasActiveApiKey}
               agentDefinition={settings.agentDefinition}
               activeCoverUrl={activeCoverUrl}
               onSelectCoverUrl={setActiveCoverUrl}
@@ -462,6 +423,7 @@ export function WorkbenchApp({
             <DraftLibrary
               drafts={drafts}
               photos={photos}
+              hasActiveApiKey={settings.hasActiveApiKey}
               focusedDraftId={focusedDraftId}
               onDraftsChanged={setDrafts}
               onMissingApiKey={handleMissingApiKey}
@@ -510,7 +472,7 @@ export function WorkbenchApp({
 
       {toastMessage ? (
         <div role="status" aria-live="polite" className="wb-toast">
-          <Sparkles size={15} />
+          <Sparkles size={14} />
           <span>{toastMessage}</span>
         </div>
       ) : null}

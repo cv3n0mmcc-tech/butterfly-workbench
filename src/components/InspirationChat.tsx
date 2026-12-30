@@ -24,6 +24,7 @@ interface InspirationChatProps {
   sessions: ChatSession[];
   photos: PostPhoto[];
   hotspots: HotspotItem[];
+  hasActiveApiKey: boolean;
   agentDefinition: AgentDefinition;
   activeCoverUrl?: string;
   onSelectCoverUrl: (url: string) => void;
@@ -54,6 +55,7 @@ export function InspirationChat({
   sessions,
   photos,
   hotspots,
+  hasActiveApiKey,
   agentDefinition,
   activeCoverUrl,
   onSelectCoverUrl,
@@ -173,6 +175,10 @@ export function InspirationChat({
   const handleSendMessage = async (customPrompt?: string) => {
     const content = (customPrompt ?? inputText).trim();
     if (!content || sending) return;
+    if (!hasActiveApiKey) {
+      onMissingApiKey();
+      return;
+    }
 
     setSending(true);
     try {
@@ -610,6 +616,7 @@ export function InspirationChat({
         <PostEditor
           value={canvasPost}
           onChange={handleCanvasEdit}
+          hasActiveApiKey={hasActiveApiKey}
           previewImage={activeCoverUrl || photos[0]?.currentUrl}
           photos={photos}
           onSelectPreviewImage={onSelectCoverUrl}

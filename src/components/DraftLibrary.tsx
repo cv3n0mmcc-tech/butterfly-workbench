@@ -9,6 +9,7 @@ import type { DraftPost, DraftStatus, PostPhoto } from "@/lib/types";
 interface DraftLibraryProps {
   drafts: DraftPost[];
   photos: PostPhoto[];
+  hasActiveApiKey: boolean;
   focusedDraftId: number | null;
   onDraftsChanged: (next: DraftPost[]) => void;
   onMissingApiKey: () => void;
@@ -31,6 +32,7 @@ const STATUS_LABELS: Record<DraftStatus, string> = {
 export function DraftLibrary({
   drafts,
   photos,
+  hasActiveApiKey,
   focusedDraftId,
   onDraftsChanged,
   onMissingApiKey,
@@ -369,12 +371,13 @@ export function DraftLibrary({
             <PostEditor
               value={editorValue}
               onChange={setEditorValue}
+              hasActiveApiKey={hasActiveApiKey}
               previewImage={editorCover}
               photos={photos}
               onSelectPreviewImage={setEditorCover}
               referenceAnalysis={activeDraft.referenceAnalysis}
               onSaveDraft={handleSaveCurrent}
-              saveLabel="保存草稿修改"
+              saveLabel="保存修改"
               saving={saving}
               onMissingApiKey={onMissingApiKey}
               onNotify={onNotify}

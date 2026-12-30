@@ -342,8 +342,9 @@ export function WorkbenchApp({
         </header>
 
         <div className="wb-content">
-          {activeTab === "screenshot" ? (
+          <div hidden={activeTab !== "screenshot"}>
             <ScreenshotStudio
+              isActive={activeTab === "screenshot"}
               photos={photos}
               hasActiveApiKey={settings.hasActiveApiKey}
               activeCoverUrl={activeCoverUrl}
@@ -355,10 +356,11 @@ export function WorkbenchApp({
               onMissingApiKey={handleMissingApiKey}
               onNotify={notify}
             />
-          ) : null}
+          </div>
 
-          {activeTab === "photos" ? (
+          <div hidden={activeTab !== "photos"}>
             <PhotoStudio
+              isActive={activeTab === "photos"}
               photos={photos}
               settings={settings}
               activeCoverUrl={activeCoverUrl}
@@ -370,9 +372,9 @@ export function WorkbenchApp({
               onMissingApiKey={handleMissingApiKey}
               onNotify={notify}
             />
-          ) : null}
+          </div>
 
-          {activeTab === "hotspots" ? (
+          <div hidden={activeTab !== "hotspots"}>
             <HotspotDigest
               hotspots={hotspots}
               questions={questions}
@@ -398,9 +400,9 @@ export function WorkbenchApp({
               onMissingApiKey={handleMissingApiKey}
               onNotify={notify}
             />
-          ) : null}
+          </div>
 
-          {activeTab === "chat" ? (
+          <div hidden={activeTab !== "chat"}>
             <InspirationChat
               sessions={chatSessions}
               photos={photos}
@@ -417,9 +419,9 @@ export function WorkbenchApp({
               onMissingApiKey={handleMissingApiKey}
               onNotify={notify}
             />
-          ) : null}
+          </div>
 
-          {activeTab === "drafts" ? (
+          <div hidden={activeTab !== "drafts"}>
             <DraftLibrary
               drafts={drafts}
               photos={photos}
@@ -429,7 +431,7 @@ export function WorkbenchApp({
               onMissingApiKey={handleMissingApiKey}
               onNotify={notify}
             />
-          ) : null}
+          </div>
         </div>
       </main>
 

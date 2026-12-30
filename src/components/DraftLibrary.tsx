@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { FileText, Plus, Search, Trash2 } from "lucide-react";
 import { type EditablePostValue, PostEditor } from "./PostEditor";
 import { apiRequest } from "@/lib/ui-helpers";
@@ -68,18 +68,25 @@ export function DraftLibrary({
     [drafts, selectedId]
   );
 
+  const loadedDraftKeyRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (activeDraft) {
-      setEditorValue({
-        title: activeDraft.selectedTitle,
-        altTitles: activeDraft.alternativeTitles,
-        body: activeDraft.body,
-        tags: activeDraft.tags,
-        coverSuggestion: activeDraft.coverSuggestion,
-      });
-      setEditorStatus(activeDraft.status);
-      setEditorCover(activeDraft.referenceImages[0] || photos[0]?.currentUrl || "");
+    if (!activeDraft) {
+      loadedDraftKeyRef.current = null;
+      return;
     }
+    const key = `${activeDraft.id}:${activeDraft.updatedAt}`;
+    if (loadedDraftKeyRef.current === key) return;
+    loadedDraftKeyRef.current = key;
+    setEditorValue({
+      title: activeDraft.selectedTitle,
+      altTitles: activeDraft.alternativeTitles,
+      body: activeDraft.body,
+      tags: activeDraft.tags,
+      coverSuggestion: activeDraft.coverSuggestion,
+    });
+    setEditorStatus(activeDraft.status);
+    setEditorCover(activeDraft.referenceImages[0] || photos[0]?.currentUrl || "");
   }, [activeDraft, photos]);
 
   const filteredDrafts = useMemo(() => {

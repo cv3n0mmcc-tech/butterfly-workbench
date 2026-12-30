@@ -65,3 +65,63 @@ export async function apiRequest<T>(
 
   return payload.data as T;
 }
+
+export interface StorageLike {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+function resolveStorage(storage?: StorageLike | null): StorageLike | null {
+  if (storage !== undefined) return storage;
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+export function readStoredState<T>(
+  key: string,
+  storage?: StorageLike | null
+): T | null {
+  const store = resolveStorage(storage);
+  if (!store) return null;
+  try {
+    const raw = store.getItem(key);
+    if (!raw) return null;
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+export function writeStoredState<T>(
+  key: string,
+  value: T,
+  storage?: StorageLike | null
+): boolean {
+  const store = resolveStorage(storage);
+  if (!store) return false;
+  try {
+    store.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearStoredState(
+  key: string,
+  storage?: StorageLike | null
+): void {
+  const store = resolveStorage(storage);
+  if (!store) return;
+  try {
+    store.removeItem(key);
+  } catch {
+    // ignore storage errors
+  }
+}
+

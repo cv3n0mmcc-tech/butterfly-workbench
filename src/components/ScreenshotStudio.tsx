@@ -5,13 +5,20 @@ import {
   ArrowLeft,
   ArrowRight,
   ImagePlus,
+  RotateCcw,
   Sparkles,
   UploadCloud,
   Wand2,
   X,
 } from "lucide-react";
 import { type EditablePostValue, PostEditor } from "./PostEditor";
-import { apiRequest, shouldSubmitOnEnter } from "@/lib/ui-helpers";
+import {
+  apiRequest,
+  clearStoredState,
+  readStoredState,
+  shouldSubmitOnEnter,
+  writeStoredState,
+} from "@/lib/ui-helpers";
 import type {
   DraftPost,
   ImitatedTitleOption,
@@ -20,6 +27,7 @@ import type {
 } from "@/lib/types";
 
 interface ScreenshotStudioProps {
+  isActive: boolean;
   photos: PostPhoto[];
   hasActiveApiKey: boolean;
   activeCoverUrl?: string;
@@ -31,6 +39,21 @@ interface ScreenshotStudioProps {
 }
 
 type StudioStep = 1 | 2 | 3;
+
+const SCREENSHOT_CACHE_KEY = "butterfly-wb:screenshot-studio:v1";
+
+interface CachedScreenshotWorkspace {
+  step: StudioStep;
+  imageUrls: string[];
+  originalTitle: string;
+  directionNote: string;
+  hookBreakdown: ScreenshotHookBreakdown;
+  referenceAnalysis: string;
+  titleOptions: ImitatedTitleOption[];
+  refineInstruction: string;
+  refineRationale: string;
+  post: EditablePostValue;
+}
 
 const DIRECTION_CHIPS = [
   "书房光影氛围",
@@ -78,7 +101,19 @@ const SAMPLE_TITLES: ImitatedTitleOption[] = [
   },
 ];
 
+const SAMPLE_REFERENCE_ANALYSIS =
+  "图文配合点击逻辑：封面用光影反差抓眼 + 标题制造「随光发光」好奇缺口，引流点击进帖。";
+
+const SAMPLE_POST: EditablePostValue = {
+  title: SAMPLE_TITLES[0].title,
+  altTitles: SAMPLE_TITLES.slice(1).map((t) => t.title),
+  body: "周末整理书桌，把新装裱好的大蓝闪蝶胡桃木框摆在了窗边。\n\n百叶窗的光落下来那一刻，原本深邃的翅面突然泛起一层金属钴蓝色的微光——它不是印出来的颜料，而是亿万年演化出的天然物理结构色，稍微侧一点头，整片蓝色就像海面一样流动起来✨\n\n北美黑胡桃木深框做了防尘防紫外线玻璃密封，下方镶着拉丁学名黄铜铭牌。不管是摆在自己阅读角欣赏，还是当生日纪念日礼物送给重要的人，都是一份不会凋谢的自然心意。\n\n🦋 温馨说明：标本源自正规人工繁育农场，非国家保护野生动物，安心收藏自然造物之美。",
+  tags: ["蝴蝶标本", "大蓝闪蝶", "书房软装", "小众高级感礼物", "桌面改造"],
+  coverSuggestion: "清晨自然侧逆光45°拍摄胡桃木框与尤加利叶同框，突出蝶翼金属折射",
+};
+
 export function ScreenshotStudio({
+  isActive,
   photos,
   hasActiveApiKey,
   activeCoverUrl,
@@ -94,6 +129,7 @@ export function ScreenshotStudio({
   const heroTitleId = useId();
   const refineInputId = useId();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const hydratedRef = useRef(false);
 
   const [step, setStep] = useState<StudioStep>(1);
   const [imageUrls, setImageUrls] = useState<string[]>([
@@ -113,20 +149,90 @@ export function ScreenshotStudio({
   const [hookBreakdown, setHookBreakdown] =
     useState<ScreenshotHookBreakdown>(SAMPLE_HOOK);
   const [referenceAnalysis, setReferenceAnalysis] = useState(
-    "图文配合点击逻辑：封面用光影反差抓眼 + 标题制造「随光发光」好奇缺口，引流点击进帖。"
+    SAMPLE_REFERENCE_ANALYSIS
   );
   const [titleOptions, setTitleOptions] =
     useState<ImitatedTitleOption[]>(SAMPLE_TITLES);
   const [refineInstruction, setRefineInstruction] = useState("");
   const [refineRationale, setRefineRationale] = useState("");
+  const [post, setPost] = useState<EditablePostValue>(SAMPLE_POST);
 
-  const [post, setPost] = useState<EditablePostValue>({
-    title: SAMPLE_TITLES[0].title,
-    altTitles: SAMPLE_TITLES.slice(1).map((t) => t.title),
-    body: "周末整理书桌，把新装裱好的大蓝闪蝶胡桃木框摆在了窗边。\n\n百叶窗的光落下来那一刻，原本深邃的翅面突然泛起一层金属钴蓝色的微光——它不是印出来的颜料，而是亿万年演化出的天然物理结构色，稍微侧一点头，整片蓝色就像海面一样流动起来✨\n\n北美黑胡桃木深框做了防尘防紫外线玻璃密封，下方镶着拉丁学名黄铜铭牌。不管是摆在自己阅读角欣赏，还是当生日纪念日礼物送给重要的人，都是一份不会凋谢的自然心意。\n\n🦋 温馨说明：标本源自正规人工繁育农场，非国家保护野生动物，安心收藏自然造物之美。",
-    tags: ["蝴蝶标本", "大蓝闪蝶", "书房软装", "小众高级感礼物", "桌面改造"],
-    coverSuggestion: "清晨自然侧逆光45°拍摄胡桃木框与尤加利叶同框，突出蝶翼金属折射",
-  });
+  // Restore cached workspace from localStorage after mount (SSR hydration-safe)
+  useEffect(() => {
+    const cached = readStoredState<Partial<CachedScreenshotWorkspace>>(
+      SCREENSHOT_CACHE_KEY
+    );
+    if (cached) {
+      if (cached.step === 1 || cached.step === 2 || cached.step === 3) {
+        setStep(cached.step);
+      }
+      if (Array.isArray(cached.imageUrls)) setImageUrls(cached.imageUrls);
+      if (typeof cached.originalTitle === "string") {
+        setOriginalTitle(cached.originalTitle);
+      }
+      if (typeof cached.directionNote === "string") {
+        setDirectionNote(cached.directionNote);
+      }
+      if (cached.hookBreakdown) setHookBreakdown(cached.hookBreakdown);
+      if (typeof cached.referenceAnalysis === "string") {
+        setReferenceAnalysis(cached.referenceAnalysis);
+      }
+      if (Array.isArray(cached.titleOptions) && cached.titleOptions.length > 0) {
+        setTitleOptions(cached.titleOptions);
+      }
+      if (typeof cached.refineInstruction === "string") {
+        setRefineInstruction(cached.refineInstruction);
+      }
+      if (typeof cached.refineRationale === "string") {
+        setRefineRationale(cached.refineRationale);
+      }
+      if (cached.post) setPost(cached.post);
+    }
+    hydratedRef.current = true;
+  }, []);
+
+  // Auto-persist workspace changes to localStorage so reload never loses edits
+  useEffect(() => {
+    if (!hydratedRef.current) return;
+    writeStoredState<CachedScreenshotWorkspace>(SCREENSHOT_CACHE_KEY, {
+      step,
+      imageUrls,
+      originalTitle,
+      directionNote,
+      hookBreakdown,
+      referenceAnalysis,
+      titleOptions,
+      refineInstruction,
+      refineRationale,
+      post,
+    });
+  }, [
+    step,
+    imageUrls,
+    originalTitle,
+    directionNote,
+    hookBreakdown,
+    referenceAnalysis,
+    titleOptions,
+    refineInstruction,
+    refineRationale,
+    post,
+  ]);
+
+  const handleResetWorkspace = () => {
+    clearStoredState(SCREENSHOT_CACHE_KEY);
+    setStep(1);
+    setImageUrls(["/images/sample-xhs-card.jpg"]);
+    setOriginalTitle("");
+    setDirectionNote("");
+    setHookBreakdown(SAMPLE_HOOK);
+    setReferenceAnalysis(SAMPLE_REFERENCE_ANALYSIS);
+    setTitleOptions(SAMPLE_TITLES);
+    setRefineInstruction("");
+    setRefineRationale("");
+    setPost(SAMPLE_POST);
+    onNotify("已重置截图仿写工作区");
+  };
 
   const uploadFiles = useCallback(
     async (files: File[]) => {
@@ -164,6 +270,7 @@ export function ScreenshotStudio({
   );
 
   useEffect(() => {
+    if (!isActive) return;
     const handlePaste = (e: ClipboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (
@@ -184,7 +291,7 @@ export function ScreenshotStudio({
     };
     window.addEventListener("paste", handlePaste);
     return () => window.removeEventListener("paste", handlePaste);
-  }, [uploadFiles]);
+  }, [isActive, uploadFiles]);
 
   // Step 1 -> Step 2: Dissect click-hook logic and imitate titles
   const handleAnalyzeHookAndTitles = async () => {
@@ -480,6 +587,17 @@ export function ScreenshotStudio({
         >
           <span className="wb-step-num">03</span>
           <span>扩展正文成稿</span>
+        </button>
+        <button
+          type="button"
+          id="btn-reset-screenshot-studio"
+          className="wb-btn wb-btn-ghost wb-btn-sm"
+          style={{ marginInlineStart: "0.65rem", color: "var(--ink-muted)" }}
+          title="清空缓存并重新开始一篇仿写"
+          onClick={handleResetWorkspace}
+        >
+          <RotateCcw size={13} />
+          新建仿写
         </button>
       </nav>
 

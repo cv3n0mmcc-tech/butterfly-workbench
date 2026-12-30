@@ -20,6 +20,7 @@ import type {
 } from "@/lib/types";
 
 interface PhotoStudioProps {
+  isActive: boolean;
   photos: PostPhoto[];
   settings: PublicAppSettings;
   activeCoverUrl?: string;
@@ -57,6 +58,7 @@ const ASPECT_OPTIONS: Array<{ value: PhotoAspectRatio; label: string }> = [
 ];
 
 export function PhotoStudio({
+  isActive,
   photos,
   settings,
   activeCoverUrl,
@@ -100,15 +102,21 @@ export function PhotoStudio({
   }, [photos, selectedPhotoId]);
 
   const activePhoto = photos.find((p) => p.id === selectedPhotoId) || null;
+  const activePhotoId = activePhoto?.id ?? null;
+  const activePhotoTitle = activePhoto?.title ?? "";
+  const activePhotoEditCount = activePhoto?.edits.length ?? 0;
 
   useEffect(() => {
-    if (activePhoto) {
-      setTitleDraft(activePhoto.title);
-      if (activePhoto.edits.length === 0 && viewMode === "compare") {
-        setViewMode("result");
-      }
+    if (activePhotoId !== null) {
+      setTitleDraft(activePhotoTitle);
     }
-  }, [activePhoto, viewMode]);
+  }, [activePhotoId, activePhotoTitle]);
+
+  useEffect(() => {
+    if (activePhotoId !== null && activePhotoEditCount === 0 && viewMode === "compare") {
+      setViewMode("result");
+    }
+  }, [activePhotoId, activePhotoEditCount, viewMode]);
 
   const uploadPhotos = useCallback(
     async (files: File[]) => {
@@ -144,6 +152,7 @@ export function PhotoStudio({
   );
 
   useEffect(() => {
+    if (!isActive) return;
     const handlePaste = (e: ClipboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (
@@ -164,7 +173,7 @@ export function PhotoStudio({
     };
     window.addEventListener("paste", handlePaste);
     return () => window.removeEventListener("paste", handlePaste);
-  }, [uploadPhotos]);
+  }, [isActive, uploadPhotos]);
 
   const handleRenamePhoto = async () => {
     if (!activePhoto) return;

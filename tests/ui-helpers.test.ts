@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  clearStoredState,
   formatXiaohongshuClipboard,
+  readStoredState,
   shouldSubmitOnEnter,
+  writeStoredState,
 } from "@/lib/ui-helpers";
 
 describe("UI interaction & Xiaohongshu formatting helpers", () => {
@@ -72,4 +75,36 @@ describe("UI interaction & Xiaohongshu formatting helpers", () => {
       ].join("\n")
     );
   });
+
+  it("persists, restores, clears, and safely handles malformed cached workspace state", () => {
+    const map = new Map<string, string>();
+    const memoryStorage = {
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        map.set(k, v);
+      },
+      removeItem: (k: string) => {
+        map.delete(k);
+      },
+    };
+
+    const sample = {
+      step: 2,
+      title: "没有一滴蓝色颜料？阳光落下来它在发光✨",
+      imageUrls: ["/api/uploads/shot1.png"],
+    };
+
+    expect(writeStoredState("wb:screenshot", sample, memoryStorage)).toBe(true);
+    expect(
+      readStoredState<typeof sample>("wb:screenshot", memoryStorage)
+    ).toEqual(sample);
+
+    // Malformed JSON returns null instead of throwing
+    memoryStorage.setItem("wb:screenshot", "{broken-json");
+    expect(readStoredState("wb:screenshot", memoryStorage)).toBeNull();
+
+    clearStoredState("wb:screenshot", memoryStorage);
+    expect(readStoredState("wb:screenshot", memoryStorage)).toBeNull();
+  });
 });
+

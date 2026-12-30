@@ -22,6 +22,8 @@ import {
   shouldSubmitOnEnter,
 } from "@/lib/ui-helpers";
 
+import type { PostPhoto } from "@/lib/types";
+
 export interface EditablePostValue {
   title: string;
   altTitles: string[];
@@ -33,9 +35,10 @@ export interface EditablePostValue {
 interface PostEditorProps {
   value: EditablePostValue;
   onChange: (next: EditablePostValue) => void;
-  productId?: number | null;
   complianceNote?: string;
   previewImage?: string;
+  photos?: PostPhoto[];
+  onSelectPreviewImage?: (url: string) => void;
   referenceAnalysis?: string;
   onSaveDraft?: () => Promise<void> | void;
   saveLabel?: string;
@@ -47,9 +50,10 @@ interface PostEditorProps {
 export function PostEditor({
   value,
   onChange,
-  productId,
   complianceNote,
   previewImage,
+  photos,
+  onSelectPreviewImage,
   referenceAnalysis,
   onSaveDraft,
   saveLabel = "存入草稿内容库",
@@ -127,7 +131,6 @@ export function PostEditor({
               ? undefined
               : selectedSnippet || undefined,
           action,
-          productId,
         }),
       });
 
@@ -260,6 +263,47 @@ export function PostEditor({
 
       {viewMode === "preview" ? (
         <div style={{ paddingBlock: "0.5rem" }}>
+          {photos && photos.length > 0 && onSelectPreviewImage ? (
+            <div style={{ marginBlockEnd: "0.85rem" }}>
+              <div className="wb-hint" style={{ marginBlockEnd: "0.4rem", textAlign: "center" }}>
+                点击切换您上传/调整好的实拍配图作为预览封面：
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  gap: "0.45rem",
+                  justifyContent: "center",
+                  flexWrap: "wrap",
+                }}
+              >
+                {photos.slice(0, 6).map((ph) => (
+                  <button
+                    key={ph.id}
+                    type="button"
+                    className={`wb-btn wb-btn-sm ${
+                      previewImage === ph.currentUrl ? "wb-btn-soft" : ""
+                    }`}
+                    style={{ padding: "0.2rem 0.5rem", minHeight: "30px" }}
+                    onClick={() => onSelectPreviewImage(ph.currentUrl)}
+                  >
+                    <img
+                      src={ph.currentUrl}
+                      alt={ph.title}
+                      style={{
+                        width: "20px",
+                        height: "20px",
+                        objectFit: "cover",
+                        borderRadius: "4px",
+                      }}
+                    />
+                    <span style={{ maxWidth: "100px", overflow: "hidden", textOverflow: "ellipsis" }}>
+                      {ph.title}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
           <div className="wb-phone-preview">
             <div className="wb-phone-cover">
               <img

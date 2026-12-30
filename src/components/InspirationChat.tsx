@@ -2,6 +2,7 @@
 
 import React, { useEffect, useId, useRef, useState } from "react";
 import {
+  Bot,
   ImagePlus,
   MessageSquare,
   Plus,
@@ -12,16 +13,21 @@ import {
 import { type EditablePostValue, PostEditor } from "./PostEditor";
 import { apiRequest, shouldSubmitOnEnter } from "@/lib/ui-helpers";
 import type {
+  AgentDefinition,
   ChatSession,
   DraftPost,
   HotspotItem,
-  ProductProfile,
+  PostPhoto,
 } from "@/lib/types";
 
 interface InspirationChatProps {
   sessions: ChatSession[];
-  products: ProductProfile[];
+  photos: PostPhoto[];
   hotspots: HotspotItem[];
+  agentDefinition: AgentDefinition;
+  activeCoverUrl?: string;
+  onSelectCoverUrl: (url: string) => void;
+  onOpenAgentDefinition: () => void;
   preselectedHotspot: HotspotItem | null;
   onClearPreselectedHotspot: () => void;
   onSessionsChanged: (next: ChatSession[]) => void;
@@ -46,8 +52,12 @@ const EMPTY_POST: EditablePostValue = {
 
 export function InspirationChat({
   sessions,
-  products,
+  photos,
   hotspots,
+  agentDefinition,
+  activeCoverUrl,
+  onSelectCoverUrl,
+  onOpenAgentDefinition,
   preselectedHotspot,
   onClearPreselectedHotspot,
   onSessionsChanged,
@@ -59,13 +69,7 @@ export function InspirationChat({
   const imgInputId = useId();
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
 
-  const defaultProduct =
-    products.find((p) => p.isDefault) || products[0] || null;
-
   const [activeSession, setActiveSession] = useState<ChatSession | null>(null);
-  const [linkedProductId, setLinkedProductId] = useState<number | null>(
-    defaultProduct?.id ?? null
-  );
   const [linkedHotspotId, setLinkedHotspotId] = useState<number | null>(null);
   const [inputText, setInputText] = useState("");
   const [attachedImages, setAttachedImages] = useState<string[]>([]);
@@ -78,7 +82,6 @@ export function InspirationChat({
     try {
       const detail = await apiRequest<ChatSession>(`/api/chat/sessions/${id}`);
       setActiveSession(detail);
-      setLinkedProductId(detail.linkedProductId ?? defaultProduct?.id ?? null);
       setLinkedHotspotId(detail.linkedHotspotId);
       setCanvasPost(
         detail.currentPost
@@ -114,7 +117,6 @@ export function InspirationChat({
           title: hotspotToMount
             ? `借鉴：${hotspotToMount.industryTag}`
             : "新的灵感构思",
-          linkedProductId: defaultProduct?.id ?? null,
           linkedHotspotId: hotspotToMount?.id ?? null,
           currentPost: initialPost,
         }),
@@ -122,7 +124,6 @@ export function InspirationChat({
       const updatedList = [created, ...sessions];
       onSessionsChanged(updatedList);
       setActiveSession(created);
-      setLinkedProductId(created.linkedProductId);
       setLinkedHotspotId(created.linkedHotspotId);
       setCanvasPost(initialPost || EMPTY_POST);
     } catch (err) {
@@ -130,7 +131,6 @@ export function InspirationChat({
     }
   };
 
-  // Handle cross-module handoff from Module 2 HotspotDigest
   useEffect(() => {
     if (preselectedHotspot) {
       void handleNewSession(preselectedHotspot);
@@ -182,7 +182,6 @@ export function InspirationChat({
           method: "POST",
           body: JSON.stringify({
             title: content.slice(0, 20),
-            linkedProductId,
             linkedHotspotId,
           }),
         });
@@ -196,7 +195,6 @@ export function InspirationChat({
           body: JSON.stringify({
             content,
             imageUrls: attachedImages,
-            linkedProductId,
             linkedHotspotId,
             currentPost:
               canvasPost.title || canvasPost.body ? canvasPost : null,
@@ -261,7 +259,7 @@ export function InspirationChat({
 
   const handleSaveToDraftLibrary = async () => {
     if (!canvasPost.title.trim() && !canvasPost.body.trim()) {
-      onNotify("右侧成稿画布还是空的，先在左侧和 AI 聊聊您的构思吧");
+      onNotify("右侧成稿画布还是空的，先在左侧和 Agent 聊聊您的构思吧");
       return;
     }
     setSavingDraft(true);
@@ -271,12 +269,12 @@ export function InspirationChat({
         body: JSON.stringify({
           sourceModule: "chat",
           sourceRefId: activeSession?.id ?? null,
-          productId: linkedProductId,
           selectedTitle: canvasPost.title || "灵感共创草稿",
           alternativeTitles: canvasPost.altTitles,
           body: canvasPost.body,
           tags: canvasPost.tags,
           coverSuggestion: canvasPost.coverSuggestion || "",
+          referenceImages: activeCoverUrl ? [activeCoverUrl] : [],
           status: "draft",
         }),
       });
@@ -288,9 +286,6 @@ export function InspirationChat({
       setSavingDraft(false);
     }
   };
-
-  const activeProduct =
-    products.find((p) => p.id === linkedProductId) || defaultProduct;
 
   return (
     <div className="wb-split-chat">
@@ -377,33 +372,28 @@ export function InspirationChat({
 
       {/* Column 2: Chat Dialogue */}
       <section className="wb-chat-panel" aria-label="AI 灵感对话框">
-        {/* Context Mounting Bar */}
+        {/* Agent Identity & Hotspot Context Bar */}
         <div
           style={{
             padding: "0.7rem 1rem",
             borderBlockEnd: "1px solid var(--border-hairline)",
             backgroundColor: "var(--bg-subtle)",
             display: "flex",
-            gap: "0.6rem",
+            gap: "0.55rem",
             flexWrap: "wrap",
             alignItems: "center",
+            justifyContent: "space-between",
           }}
         >
-          <select
-            aria-label="挂载蝴蝶标本商品"
-            className="wb-select"
-            style={{ width: "auto", maxWidth: "230px", paddingBlock: "0.28rem", fontSize: "0.8rem" }}
-            value={linkedProductId ?? ""}
-            onChange={(e) =>
-              setLinkedProductId(e.target.value ? Number(e.target.value) : null)
-            }
+          <button
+            type="button"
+            className="wb-pill wb-pill-forest"
+            style={{ cursor: "pointer" }}
+            onClick={onOpenAgentDefinition}
           >
-            {products.map((p) => (
-              <option key={p.id} value={p.id}>
-                🦋 商品：{p.name}
-              </option>
-            ))}
-          </select>
+            <Bot size={13} />
+            <span>{agentDefinition.name}</span>
+          </button>
 
           <select
             aria-label="借鉴跨界卖货逻辑"
@@ -438,7 +428,7 @@ export function InspirationChat({
                 把您的零散灵感说出来，右侧同步生成小红书成稿
               </div>
               <p className="wb-hint" style={{ marginBlockEnd: "1rem" }}>
-                您可以聊拍摄画面、送礼痛点、节日选题，或让 AI 修改右侧任意段落。
+                当前由「{agentDefinition.name}」协作，可附自己拍摄的配图直接聊画面与构思。
               </p>
               <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem" }}>
                 {STARTER_PROMPTS.map((sp) => (
@@ -490,7 +480,7 @@ export function InspirationChat({
           )}
           {sending ? (
             <div className="wb-msg wb-msg-assistant" style={{ color: "var(--ink-muted)" }}>
-              AI 正在构思并同步更新右侧小红书帖子...
+              Agent 正在构思并同步更新右侧小红书帖子...
             </div>
           ) : null}
           <div ref={scrollEndRef} />
@@ -505,10 +495,15 @@ export function InspirationChat({
           }}
         >
           {attachedImages.length > 0 ? (
-            <div style={{ display: "flex", gap: "0.4rem", marginBlockEnd: "0.45rem" }}>
+            <div style={{ display: "flex", gap: "0.4rem", marginBlockEnd: "0.45rem", flexWrap: "wrap" }}>
               {attachedImages.map((url) => (
                 <span key={url} className="wb-pill">
-                  已附参考图
+                  <img
+                    src={url}
+                    alt="已附图"
+                    style={{ width: "16px", height: "16px", objectFit: "cover", borderRadius: "3px" }}
+                  />
+                  已附配图
                   <button
                     type="button"
                     onClick={() =>
@@ -552,17 +547,19 @@ export function InspirationChat({
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
+              gap: "0.5rem",
+              flexWrap: "wrap",
               marginBlockStart: "0.5rem",
             }}
           >
-            <div>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.35rem", flexWrap: "wrap" }}>
               <label
                 htmlFor={imgInputId}
                 className="wb-btn wb-btn-ghost wb-btn-sm"
                 style={{ cursor: "pointer" }}
               >
                 <ImagePlus size={14} />
-                {uploadingImg ? "上传中..." : "附标本实拍/参考图"}
+                {uploadingImg ? "上传中..." : "上传实拍图"}
               </label>
               <input
                 id={imgInputId}
@@ -572,6 +569,27 @@ export function InspirationChat({
                 className="visually-hidden"
                 onChange={handleImageUpload}
               />
+              {photos.length > 0 ? (
+                <select
+                  aria-label="从我的配图库挂载"
+                  className="wb-select"
+                  style={{ width: "auto", minWidth: "172px", maxWidth: "210px", paddingBlock: "0.24rem", fontSize: "0.78rem" }}
+                  value=""
+                  onChange={(e) => {
+                    const url = e.target.value;
+                    if (url && !attachedImages.includes(url)) {
+                      setAttachedImages((prev) => [...prev, url].slice(0, 3));
+                    }
+                  }}
+                >
+                  <option value="">+ 从我的配图库选图</option>
+                  {photos.map((ph) => (
+                    <option key={ph.id} value={ph.currentUrl}>
+                      {ph.title}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
             </div>
 
             <button
@@ -592,8 +610,9 @@ export function InspirationChat({
         <PostEditor
           value={canvasPost}
           onChange={handleCanvasEdit}
-          productId={linkedProductId}
-          complianceNote={activeProduct?.complianceNote}
+          previewImage={activeCoverUrl || photos[0]?.currentUrl}
+          photos={photos}
+          onSelectPreviewImage={onSelectCoverUrl}
           onSaveDraft={handleSaveToDraftLibrary}
           saving={savingDraft}
           onMissingApiKey={onMissingApiKey}

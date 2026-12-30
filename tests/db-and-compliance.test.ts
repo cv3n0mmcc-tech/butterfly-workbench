@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { createWorkbenchDb } from "@/lib/db";
+import { DEFAULT_AGENT_DEFINITION, createWorkbenchDb } from "@/lib/db";
 import { scanCompliance } from "@/lib/compliance";
 
 const tempDirs: string[] = [];
@@ -23,19 +23,22 @@ afterEach(() => {
 });
 
 describe("WorkbenchDb SQLite repository & seeding", () => {
-  it("seeds default Gemini settings, butterfly specimen products, a/b/c questions, and showcase hotspots", () => {
+  it("seeds default Gemini & image models, Butterfly Specimen Content Creation Agent, starter photo, a/b/c questions, and showcase hotspots", () => {
     const db = createWorkbenchDb(makeTempDbPath());
 
     const settings = db.getSettings();
     expect(settings.aiProvider).toBe("gemini");
     expect(settings.geminiVisionModel).toBe("gemini-helium");
     expect(settings.geminiTextModel).toBe("gemini-helium");
+    expect(settings.geminiImageModel).toBe("gemini-nano-banana-2.1");
     expect(settings.dailyHotspotLimit).toBe(5);
+    expect(settings.agentDefinition.name).toContain("蝴蝶标本");
+    expect(settings.agentDefinition.roleDefinition).toContain("内容创作");
+    expect(settings.agentDefinition.complianceGuardrails).toContain("人工繁育");
 
-    const products = db.listProducts();
-    expect(products.length).toBeGreaterThanOrEqual(3);
-    expect(products.some((p) => p.name.includes("蓝闪蝶"))).toBe(true);
-    expect(products.every((p) => p.complianceNote.includes("人工繁育"))).toBe(true);
+    const photos = db.listPhotos();
+    expect(photos.length).toBeGreaterThanOrEqual(1);
+    expect(photos[0].originalUrl).toBe("/images/sample-xhs-card.jpg");
 
     const questions = db.listQuestions();
     expect(questions).toHaveLength(3);
@@ -49,6 +52,87 @@ describe("WorkbenchDb SQLite repository & seeding", () => {
     const hotspots = db.listHotspots();
     expect(hotspots.length).toBeGreaterThanOrEqual(2);
     expect(hotspots[0].answers.length).toBe(3);
+    expect(hotspots[0].answers[2].labelCode).toBe("c");
+    expect(hotspots[0].answers[2].questionText).toContain("用户为什么想买");
+
+    // Seeded showcase hotspots use yesterday's date so today's auto-fetch quota starts clean at 0
+    const today = new Date().toISOString().slice(0, 10);
+    expect(db.countHotspotsForDate(today)).toBe(0);
+
+    db.close();
+  });
+
+  it("persists and resets Butterfly Specimen Agent definition cleanly", () => {
+    const db = createWorkbenchDb(makeTempDbPath());
+
+    db.updateSettings({
+      agentDefinition: {
+        ...DEFAULT_AGENT_DEFINITION,
+        name: "森屿蝶影创作 Agent",
+        customInstructions: "主推大蓝闪蝶与光明女神闪蝶礼盒",
+      },
+    });
+
+    const updated = db.getPublicSettings();
+    expect(updated.agentDefinition.name).toBe("森屿蝶影创作 Agent");
+    expect(updated.agentDefinition.customInstructions).toContain("光明女神闪蝶");
+
+    db.resetAgentDefinition();
+    const afterReset = db.getPublicSettings();
+    expect(afterReset.agentDefinition.name).toBe(DEFAULT_AGENT_DEFINITION.name);
+
+    db.close();
+  });
+
+  it("manages uploaded post photos, AI adjustment version history, rollback, and deletion", () => {
+    const db = createWorkbenchDb(makeTempDbPath());
+
+    const created = db.createPhoto({
+      title: "我拍的大蓝闪蝶书桌原图",
+      originalUrl: "/api/uploads/raw_01.jpg",
+      mimeType: "image/jpeg",
+    });
+    expect(created.currentUrl).toBe("/api/uploads/raw_01.jpg");
+    expect(created.edits).toHaveLength(0);
+
+    const afterEdit1 = db.addPhotoEdit({
+      photoId: created.id,
+      instruction: "把背景换成暖阳胡桃木书桌并去玻璃反光",
+      sourceUrl: "/api/uploads/raw_01.jpg",
+      resultUrl: "/api/uploads/edit_01.png",
+      modelUsed: "gemini-nano-banana-2.1",
+      aspectRatio: "3:4",
+      aiNote: "已优化侧逆光与背景简洁度",
+    });
+    expect(afterEdit1.currentUrl).toBe("/api/uploads/edit_01.png");
+    expect(afterEdit1.edits).toHaveLength(1);
+
+    const afterEdit2 = db.addPhotoEdit({
+      photoId: created.id,
+      instruction: "增强蝶翼钴蓝色金属折射",
+      sourceUrl: "/api/uploads/edit_01.png",
+      resultUrl: "/api/uploads/edit_02.png",
+      modelUsed: "gemini-nano-banana-2.1",
+      aspectRatio: "3:4",
+    });
+    expect(afterEdit2.currentUrl).toBe("/api/uploads/edit_02.png");
+    expect(afterEdit2.edits).toHaveLength(2);
+
+    // Deleting the active latest edit falls back currentUrl to the previous edit
+    const afterDelEdit2 = db.deletePhotoEdit(created.id, afterEdit2.edits[1].id);
+    expect(afterDelEdit2.edits).toHaveLength(1);
+    expect(afterDelEdit2.currentUrl).toBe("/api/uploads/edit_01.png");
+
+    // Rename & switch back to original
+    const renamed = db.updatePhoto(created.id, {
+      title: "大蓝闪蝶定稿封面",
+      currentUrl: created.originalUrl,
+    });
+    expect(renamed.title).toBe("大蓝闪蝶定稿封面");
+    expect(renamed.currentUrl).toBe("/api/uploads/raw_01.jpg");
+
+    db.deletePhoto(created.id);
+    expect(db.getPhoto(created.id)).toBeNull();
 
     db.close();
   });
@@ -68,7 +152,6 @@ describe("WorkbenchDb SQLite repository & seeding", () => {
     expect(pub.hasOpenaiKey).toBe(true);
     expect(JSON.stringify(pub)).not.toContain("AIzaSyTestSecretKey12345");
 
-    // Review Focus #1: Updating dailyHotspotLimit while passing masked key must NOT overwrite real secret
     db.updateSettings({
       dailyHotspotLimit: 8,
       geminiApiKey: pub.geminiApiKeyMasked,
@@ -78,7 +161,6 @@ describe("WorkbenchDb SQLite repository & seeding", () => {
     expect(after.dailyHotspotLimit).toBe(8);
     expect(after.geminiApiKey).toBe("AIzaSyTestSecretKey12345");
 
-    // Explicit empty string clears the key
     db.updateSettings({ geminiApiKey: "" });
     expect(db.getSettings().geminiApiKey).toBe("");
 
@@ -123,23 +205,11 @@ describe("WorkbenchDb SQLite repository & seeding", () => {
     db.close();
   });
 
-  it("supports products, drafts, and chat session persistence", () => {
+  it("supports drafts and chat session persistence without product dependency", () => {
     const db = createWorkbenchDb(makeTempDbPath());
-
-    const prod = db.createProduct({
-      name: "光明女神闪蝶高定礼盒",
-      categoryTag: "高定礼赠",
-      priceRange: "520-880元",
-      coreSellingPoints: "双面高透防紫外线玻璃、博物馆级无酸卡纸",
-      targetAudience: "纪念日情侣、艺术收藏爱好者",
-      complianceNote: "秘鲁合法人工繁育农场进口，非国家保护野生动物",
-      isDefault: true,
-    });
-    expect(prod.isDefault).toBe(true);
 
     const draft = db.createDraft({
       sourceModule: "screenshot",
-      productId: prod.id,
       selectedTitle: "把一整片热带雨林的蓝，装进书房角落🦋",
       alternativeTitles: ["收到这份生日礼物，朋友问了我十次链接", "不凋谢的自然艺术品"],
       body: "阳光斜照进书桌的时候，闪蝶翅膀的金属蓝真的会呼吸。\n（人工繁育非保护物种）",
@@ -154,7 +224,6 @@ describe("WorkbenchDb SQLite repository & seeding", () => {
 
     const session = db.createChatSession({
       title: "七夕礼物构思",
-      linkedProductId: prod.id,
     });
     db.appendChatMessage({
       sessionId: session.id,

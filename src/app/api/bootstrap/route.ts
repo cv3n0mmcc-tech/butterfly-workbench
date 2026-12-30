@@ -11,7 +11,7 @@ export async function GET() {
 
     const today = new Date().toISOString().slice(0, 10);
     const settings = db.getPublicSettings();
-    const products = db.listProducts();
+    const photos = db.listPhotos();
     const questions = db.listQuestions();
     const hotspots = db.listHotspots();
     const drafts = db.listDrafts();
@@ -23,7 +23,7 @@ export async function GET() {
         today,
         todayAutoCount,
         settings,
-        products,
+        photos,
         questions,
         hotspots,
         drafts,

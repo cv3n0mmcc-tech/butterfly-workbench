@@ -61,11 +61,11 @@ export function saveImageBuffer(opts: {
   }
 
   const dir = opts.uploadDir || getDefaultUploadDir();
-  fs.mkdirSync(dir, { recursive: true });
+  fs.mkdirSync(/*turbopackIgnore: true*/ dir, { recursive: true });
 
   const filename = `${Date.now()}_${crypto.randomUUID().replace(/-/g, "")}${ext}`;
-  const fullPath = path.join(dir, filename);
-  fs.writeFileSync(fullPath, opts.buffer);
+  const fullPath = path.join(/*turbopackIgnore: true*/ dir, filename);
+  fs.writeFileSync(/*turbopackIgnore: true*/ fullPath, opts.buffer);
 
   const canonicalMime = ext === ".jpg" ? "image/jpeg" : normalizedMime;
   return {
@@ -120,10 +120,15 @@ export function resolveImageUrlsToInline(
     } else if (url.startsWith("/images/")) {
       const publicName = path.basename(url);
       if (!SAFE_FILENAME_PATTERN.test(publicName)) continue;
-      const publicPath = path.join(process.cwd(), "public", "images", publicName);
-      if (fs.existsSync(publicPath)) {
+      const publicPath = path.join(
+        /*turbopackIgnore: true*/ process.cwd(),
+        "public",
+        "images",
+        publicName
+      );
+      if (fs.existsSync(/*turbopackIgnore: true*/ publicPath)) {
         const ext = path.extname(publicName).toLowerCase();
-        const buffer = fs.readFileSync(publicPath);
+        const buffer = fs.readFileSync(/*turbopackIgnore: true*/ publicPath);
         results.push({
           base64: buffer.toString("base64"),
           mimeType: EXT_TO_MIME[ext] || "image/jpeg",

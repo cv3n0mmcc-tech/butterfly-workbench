@@ -2,19 +2,21 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Bot,
   Camera,
   FileText,
   Flame,
+  Image as ImageIcon,
   MessageSquare,
-  Package,
   Settings,
   Sparkles,
 } from "lucide-react";
+import { AgentDefinitionDialog } from "./AgentDefinitionDialog";
 import { DraftLibrary } from "./DraftLibrary";
 import { HotspotDigest } from "./HotspotDigest";
 import { InspirationChat } from "./InspirationChat";
 import { ManualHotspotDialog } from "./ManualHotspotDialog";
-import { ProductPersonaDialog } from "./ProductPersonaDialog";
+import { PhotoStudio } from "./PhotoStudio";
 import { QuestionBankDialog } from "./QuestionBankDialog";
 import { ScreenshotStudio } from "./ScreenshotStudio";
 import { SettingsDialog } from "./SettingsDialog";
@@ -24,17 +26,22 @@ import type {
   ChatSession,
   DraftPost,
   HotspotItem,
-  ProductProfile,
+  PostPhoto,
   PublicAppSettings,
 } from "@/lib/types";
 
-export type WorkbenchTab = "screenshot" | "hotspots" | "chat" | "drafts";
+export type WorkbenchTab =
+  | "screenshot"
+  | "photos"
+  | "hotspots"
+  | "chat"
+  | "drafts";
 
 export interface InitialWorkbenchData {
   today: string;
   todayAutoCount: number;
   settings: PublicAppSettings;
-  products: ProductProfile[];
+  photos: PostPhoto[];
   questions: AnalysisQuestion[];
   hotspots: HotspotItem[];
   drafts: DraftPost[];
@@ -46,9 +53,14 @@ const TAB_META: Record<
   { title: string; subtitle: string }
 > = {
   screenshot: {
-    title: "截图仿写 · 蝴蝶标本文案工作区",
+    title: "平台截图仿写 · 图文点击勾子拆解与文案扩展",
     subtitle:
-      "上传小红书参考帖截图，提取爆款视觉与标题钩子，一键改写为高审美蝴蝶标本种草笔记并在线精修",
+      "拆解参考帖「标题 + 图」配合吸引用户点击进入的勾子逻辑 → 仿写蝴蝶标本标题 → 继而扩展完整小红书文案",
+  },
+  photos: {
+    title: "帖子配图工坊 · 实拍上传与 AI 按要求调整图片",
+    subtitle:
+      "上传您自己拍摄的蝴蝶标本帖子配图，输入光线、背景、色调或构图要求，由 AI 精修出图并支持原图对比与版本回溯",
   },
   hotspots: {
     title: "每日跨界卖货逻辑日报",
@@ -58,7 +70,7 @@ const TAB_META: Record<
   chat: {
     title: "AI 灵感共创对话室",
     subtitle:
-      "在左侧输入零散选题、节日构思或修改意见，右侧实时同步并可在线编辑完整的小红书帖子成稿",
+      "与蝴蝶标本内容创作 Agent 对话碰撞选题、构思与配图画面，右侧实时同步并可在线编辑小红书帖子成稿",
   },
   drafts: {
     title: "统一草稿内容库",
@@ -76,8 +88,9 @@ export function WorkbenchApp({
   const [settings, setSettings] = useState<PublicAppSettings>(
     initialData.settings
   );
-  const [products, setProducts] = useState<ProductProfile[]>(
-    initialData.products
+  const [photos, setPhotos] = useState<PostPhoto[]>(initialData.photos);
+  const [activeCoverUrl, setActiveCoverUrl] = useState<string | undefined>(
+    initialData.photos[0]?.currentUrl
   );
   const [questions, setQuestions] = useState<AnalysisQuestion[]>(
     initialData.questions
@@ -99,7 +112,7 @@ export function WorkbenchApp({
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [highlightMissingKey, setHighlightMissingKey] = useState(false);
-  const [productsOpen, setProductsOpen] = useState(false);
+  const [agentDialogOpen, setAgentDialogOpen] = useState(false);
   const [questionBankOpen, setQuestionBankOpen] = useState(false);
   const [manualHotspotOpen, setManualHotspotOpen] = useState(false);
 
@@ -113,7 +126,7 @@ export function WorkbenchApp({
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => {
       setToastMessage(null);
-    }, 3400);
+    }, 3600);
   }, []);
 
   const handleMissingApiKey = useCallback(() => {
@@ -137,9 +150,7 @@ export function WorkbenchApp({
         setHotspots(res.items);
         setTodayAutoCount(res.todayAutoCount);
         if (res.added.length > 0) {
-          notify(
-            `成功获取并拆解 ${res.added.length} 条跨行业产品卖货热点`
-          );
+          notify(`成功获取并拆解 ${res.added.length} 条跨行业产品卖货热点`);
         } else if (res.skippedReason) {
           notify(res.skippedReason);
         }
@@ -157,7 +168,6 @@ export function WorkbenchApp({
     [handleMissingApiKey, notify]
   );
 
-  // Automatic daily catch-up on launch when API Key is already configured
   useEffect(() => {
     if (
       !autoCatchupTriggeredRef.current &&
@@ -201,7 +211,7 @@ export function WorkbenchApp({
             />
             <div>
               <h1 className="wb-brand-title">蝶语工作台</h1>
-              <p className="wb-brand-sub">蝴蝶标本小红书运营台</p>
+              <p className="wb-brand-sub">蝴蝶标本内容创作 Agent</p>
             </div>
           </div>
 
@@ -219,6 +229,21 @@ export function WorkbenchApp({
                     <Camera size={17} />
                     <span>截图仿写</span>
                   </span>
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  id="nav-tab-photos"
+                  className="wb-nav-btn"
+                  aria-current={activeTab === "photos" ? "page" : undefined}
+                  onClick={() => setActiveTab("photos")}
+                >
+                  <span className="wb-nav-btn-left">
+                    <ImageIcon size={17} />
+                    <span>帖子配图</span>
+                  </span>
+                  <span className="wb-pill">{photos.length}</span>
                 </button>
               </li>
               <li>
@@ -274,15 +299,15 @@ export function WorkbenchApp({
         <div className="wb-sidebar-footer">
           <button
             type="button"
-            id="btn-open-product-persona"
+            id="btn-open-agent-definition"
             className="wb-nav-btn"
-            onClick={() => setProductsOpen(true)}
+            onClick={() => setAgentDialogOpen(true)}
           >
             <span className="wb-nav-btn-left">
-              <Package size={16} />
-              <span>标本商品与人设</span>
+              <Bot size={16} />
+              <span>Agent 定义</span>
             </span>
-            <span className="wb-hint">{products.length}款</span>
+            <span className="wb-pill wb-pill-forest">已启用</span>
           </button>
           <button
             type="button"
@@ -310,6 +335,17 @@ export function WorkbenchApp({
           </div>
 
           <div className="wb-topbar-actions">
+            <button
+              type="button"
+              id="topbar-agent-btn"
+              className="wb-btn wb-btn-sm wb-btn-soft"
+              title={settings.agentDefinition.name}
+              onClick={() => setAgentDialogOpen(true)}
+            >
+              <Bot size={14} />
+              <span>蝴蝶标本创作 Agent</span>
+            </button>
+
             <button
               type="button"
               className="wb-btn wb-btn-sm"
@@ -340,7 +376,7 @@ export function WorkbenchApp({
               />
               {settings.hasActiveApiKey
                 ? settings.activeModelDisplay
-                : `${settings.activeModelDisplay}（点击配置密钥）`}
+                : `${settings.activeModelDisplay}（配置密钥）`}
             </button>
           </div>
         </header>
@@ -348,11 +384,29 @@ export function WorkbenchApp({
         <div className="wb-content">
           {activeTab === "screenshot" ? (
             <ScreenshotStudio
-              products={products}
+              photos={photos}
+              hasActiveApiKey={settings.hasActiveApiKey}
+              activeCoverUrl={activeCoverUrl}
+              onSelectCoverUrl={setActiveCoverUrl}
+              onOpenPhotoStudio={() => setActiveTab("photos")}
               onDraftSaved={(created) => {
                 setDrafts((prev) => [created, ...prev]);
               }}
-              onOpenProducts={() => setProductsOpen(true)}
+              onMissingApiKey={handleMissingApiKey}
+              onNotify={notify}
+            />
+          ) : null}
+
+          {activeTab === "photos" ? (
+            <PhotoStudio
+              photos={photos}
+              settings={settings}
+              activeCoverUrl={activeCoverUrl}
+              onPhotosChanged={setPhotos}
+              onUseAsCover={(url) => {
+                setActiveCoverUrl(url);
+                notify("已设为当前帖子封面预览，可在「截图仿写」和「灵感共创」的手机预览中使用");
+              }}
               onMissingApiKey={handleMissingApiKey}
               onNotify={notify}
             />
@@ -389,8 +443,12 @@ export function WorkbenchApp({
           {activeTab === "chat" ? (
             <InspirationChat
               sessions={chatSessions}
-              products={products}
+              photos={photos}
               hotspots={hotspots}
+              agentDefinition={settings.agentDefinition}
+              activeCoverUrl={activeCoverUrl}
+              onSelectCoverUrl={setActiveCoverUrl}
+              onOpenAgentDefinition={() => setAgentDialogOpen(true)}
               preselectedHotspot={preselectedChatHotspot}
               onClearPreselectedHotspot={() => setPreselectedChatHotspot(null)}
               onSessionsChanged={setChatSessions}
@@ -403,7 +461,7 @@ export function WorkbenchApp({
           {activeTab === "drafts" ? (
             <DraftLibrary
               drafts={drafts}
-              products={products}
+              photos={photos}
               focusedDraftId={focusedDraftId}
               onDraftsChanged={setDrafts}
               onMissingApiKey={handleMissingApiKey}
@@ -426,12 +484,10 @@ export function WorkbenchApp({
         onNotify={notify}
       />
 
-      <ProductPersonaDialog
-        open={productsOpen}
-        onClose={() => setProductsOpen(false)}
-        products={products}
+      <AgentDefinitionDialog
+        open={agentDialogOpen}
+        onClose={() => setAgentDialogOpen(false)}
         settings={settings}
-        onProductsChanged={setProducts}
         onSettingsChanged={setSettings}
         onNotify={notify}
       />

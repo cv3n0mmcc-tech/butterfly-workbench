@@ -28,7 +28,6 @@ export async function PATCH(
     const { id } = await context.params;
     const body = (await req.json()) as {
       title?: string;
-      linkedProductId?: number | null;
       linkedHotspotId?: number | null;
       currentPost?: StructuredPostDraft | null;
     };

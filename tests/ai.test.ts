@@ -1,39 +1,32 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   MissingApiKeyError,
+  buildAgentSystemInstruction,
   createAIEngine,
   extractJsonObject,
+  normalizeGeminiImageModel,
   normalizeGeminiModel,
   resolveAIConfig,
 } from "@/lib/ai";
-import type { AnalysisQuestion, AppSettings, ProductProfile } from "@/lib/types";
+import { DEFAULT_AGENT_DEFINITION } from "@/lib/db";
+import type { AnalysisQuestion, AppSettings } from "@/lib/types";
 
 const BASE_SETTINGS: AppSettings = {
   aiProvider: "gemini",
   geminiApiKey: "",
   geminiVisionModel: "gemini-helium",
   geminiTextModel: "gemini-helium",
+  geminiImageModel: "gemini-nano-banana-2.1",
   geminiBaseUrl: "",
   openaiBaseUrl: "https://api.openai.com/v1",
   openaiApiKey: "",
   openaiVisionModel: "gpt-4o",
   openaiTextModel: "gpt-4o",
+  openaiImageModel: "gpt-image-1",
   dailyHotspotLimit: 5,
   dailyScheduleTime: "08:30",
-  accountPersona: "自然博物美学主理人，真诚温润",
-};
-
-const SAMPLE_PRODUCT: ProductProfile = {
-  id: 1,
-  name: "大蓝闪蝶胡桃木实木立体标本框",
-  categoryTag: "家居美学",
-  priceRange: "198-328元",
-  coreSellingPoints: "天然物理结构色蝶翼、黑胡桃木深框",
-  targetAudience: "书房软装与小众送礼人群",
-  complianceNote: "正规人工繁育非保护物种",
-  isDefault: true,
-  createdAt: "2026-12-29",
-  updatedAt: "2026-12-29",
+  accountPersona: DEFAULT_AGENT_DEFINITION.audienceAndTone,
+  agentDefinition: DEFAULT_AGENT_DEFINITION,
 };
 
 const SAMPLE_QUESTIONS: AnalysisQuestion[] = [
@@ -59,15 +52,35 @@ const SAMPLE_QUESTIONS: AnalysisQuestion[] = [
   },
 ];
 
-describe("AI configuration & resilient JSON parser", () => {
-  it("normalizes empty or deprecated Gemini model IDs to gemini-helium", () => {
+describe("AI configuration, Agent prompt & resilient JSON parser", () => {
+  it("normalizes empty or deprecated Gemini text and image model IDs", () => {
     expect(normalizeGeminiModel("")).toBe("gemini-helium");
     expect(normalizeGeminiModel("gemini-2.0-flash")).toBe("gemini-helium");
     expect(normalizeGeminiModel("gemini-2.5-pro")).toBe("gemini-helium");
     expect(normalizeGeminiModel("gemini-1.5-pro")).toBe("gemini-helium");
     expect(normalizeGeminiModel("gemini-4-argon")).toBe("gemini-helium");
     expect(normalizeGeminiModel("gemini-4-neon")).toBe("gemini-4-neon");
-    expect(normalizeGeminiModel("gemini-helium")).toBe("gemini-helium");
+
+    expect(normalizeGeminiImageModel("")).toBe("gemini-nano-banana-2.1");
+    expect(normalizeGeminiImageModel("gemini-2.5-flash-image")).toBe(
+      "gemini-nano-banana-2.1"
+    );
+    expect(normalizeGeminiImageModel("imagen-3.0")).toBe(
+      "gemini-nano-banana-2.1"
+    );
+    expect(normalizeGeminiImageModel("gemini-nano-banana-3")).toBe(
+      "gemini-nano-banana-3"
+    );
+  });
+
+  it("compiles Butterfly Specimen Content Creation Agent system prompt with all dimensions", () => {
+    const prompt = buildAgentSystemInstruction(
+      DEFAULT_AGENT_DEFINITION,
+      "拆解图文点击勾子"
+    );
+    expect(prompt).toContain("蝴蝶标本内容创作 Agent");
+    expect(prompt).toContain("人工繁育");
+    expect(prompt).toContain("拆解图文点击勾子");
   });
 
   it("resolves UI key first, falls back to environment key, and throws MissingApiKeyError when absent", () => {
@@ -80,6 +93,7 @@ describe("AI configuration & resilient JSON parser", () => {
     } as unknown as NodeJS.ProcessEnv);
     expect(fromEnv.apiKey).toBe("env-gemini-key");
     expect(fromEnv.visionModel).toBe("gemini-helium");
+    expect(fromEnv.imageModel).toBe("gemini-nano-banana-2.1");
 
     const fromUi = resolveAIConfig(
       {
@@ -102,22 +116,42 @@ describe("AI configuration & resilient JSON parser", () => {
   });
 });
 
-describe("Dual-protocol AI Engine workflows", () => {
-  it("calls Gemini multimodal input for screenshot imitation and includes product & compliance context", async () => {
-    const geminiCall = vi.fn().mockResolvedValue(
-      JSON.stringify({
-        referenceAnalysis: "原帖采用价格悬念+桌面暖光特写结构",
-        titles: [
-          "书桌摆了这只蓝闪蝶，朋友追着问链接🦋",
-          "两百多买到的自然光影艺术品",
-          "比鲜花更长久的小众生日礼物",
-          "把热带雨林的钴蓝色装进胡桃木框",
-        ],
-        body: "清晨阳光落下来时，蝶翼结构色太美了。\n（正规人工繁育非保护物种）",
-        tags: ["蝴蝶标本", "书房软装"],
-        coverSuggestion: "窗边侧逆光拍摄木框与蝶翼光泽",
-      })
-    );
+describe("3-Step Screenshot Hook Imitation, Photo Editing & Dual-Protocol AI Engine", () => {
+  it("dissects title+image click-hook synergy, imitates butterfly titles, and expands copy from chosen title", async () => {
+    const geminiCall = vi
+      .fn()
+      .mockResolvedValueOnce(
+        JSON.stringify({
+          hookBreakdown: {
+            extractedTitle: "花两百买块会呼吸的石头？",
+            imageHook: "窗边侧逆光木桌特写，主体晶石泛起暖金折射光",
+            titleHook: "用价格与“会呼吸”的反常识拟人制造好奇缺口",
+            synergyLogic:
+              "画面给出高审美氛围确认，标题用反差疑问制造信息差，读者必须点进去看清是什么好物",
+            reusableFormula: "高质感局部光影特写（图）+ 反常识价格/特性疑问（标题）",
+          },
+          titleOptions: [
+            {
+              title: "没有一滴蓝色颜料？阳光照进来它在发光🦋",
+              angle: "博物奇观",
+              hookMatch: "复用反常识疑问+蝶翼侧逆光微距特写",
+            },
+            {
+              title: "花两百多把雨林装进木框？放书桌被问爆",
+              angle: "悬念反差",
+              hookMatch: "复用价格反差+书桌光影实拍图",
+            },
+          ],
+        })
+      )
+      .mockResolvedValueOnce(
+        JSON.stringify({
+          body: "很多人第一眼以为这是印上去的颜料，其实蓝闪蝶的翅膀全靠天然物理结构色折射光线✨\n\n🦋 正规人工繁育非保护物种，安心收藏。",
+          tags: ["蝴蝶标本", "大蓝闪蝶", "书房软装"],
+          coverSuggestion: "侧逆光拍摄蝶翼钴蓝折射细节，与标题“在发光”呼应",
+          altTitles: ["阳光一照就变色的自然标本框"],
+        })
+      );
 
     const engine = createAIEngine({ geminiCall });
     const config = resolveAIConfig({
@@ -125,25 +159,99 @@ describe("Dual-protocol AI Engine workflows", () => {
       geminiApiKey: "test-gemini-key",
     });
 
-    const res = await engine.generateFromScreenshots({
+    const step12 = await engine.analyzeScreenshotAndImitateTitles({
       images: [{ base64: "YWJj", mimeType: "image/jpeg" }],
-      product: SAMPLE_PRODUCT,
-      persona: BASE_SETTINGS.accountPersona,
-      directionNote: "主打闺蜜生日礼物",
+      originalTitle: "花两百买块会呼吸的石头？",
+      directionNote: "主打物理结构色",
+      agent: DEFAULT_AGENT_DEFINITION,
       config,
     });
 
-    expect(geminiCall).toHaveBeenCalledTimes(1);
-    const callArg = geminiCall.mock.calls[0][0];
-    expect(callArg.model).toBe("gemini-helium");
-    expect(callArg.images).toHaveLength(1);
-    expect(callArg.prompt).toContain("大蓝闪蝶胡桃木实木立体标本框");
-    expect(callArg.prompt).toContain("人工繁育");
-    expect(res.titles).toHaveLength(4);
-    expect(res.referenceAnalysis).toContain("价格悬念");
+    expect(step12.hookBreakdown.synergyLogic).toContain("信息差");
+    expect(step12.titleOptions).toHaveLength(2);
+    expect(step12.titles[0]).toContain("发光");
+    expect(geminiCall.mock.calls[0][0].systemInstruction).toContain(
+      "蝴蝶标本内容创作 Agent"
+    );
+
+    const step3 = await engine.expandCopyFromTitle({
+      selectedTitle: step12.titles[0],
+      hookBreakdown: step12.hookBreakdown,
+      agent: DEFAULT_AGENT_DEFINITION,
+      config,
+    });
+
+    expect(geminiCall.mock.calls[1][0].prompt).toContain(step12.titles[0]);
+    expect(step3.body).toContain("物理结构色");
+    expect(step3.tags).toContain("蝴蝶标本");
   });
 
-  it("calls OpenAI-compatible /chat/completions endpoint for hotspot teardown and inspiration chat", async () => {
+  it("edits user-shot butterfly specimen photos via Gemini Nano Banana and OpenAI-compatible /images/edits", async () => {
+    const geminiImageCall = vi.fn().mockResolvedValue({
+      base64: Buffer.from("edited-png-bytes").toString("base64"),
+      mimeType: "image/png",
+      modelUsed: "gemini-nano-banana-2.1",
+      aiNote: "已去反光并替换为黑胡桃木暖光桌面",
+    });
+
+    const fetchFn = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: [
+            {
+              b64_json: Buffer.from("openai-edited-bytes").toString("base64"),
+              revised_prompt: "warm walnut desk lighting",
+            },
+          ],
+        }),
+        { status: 200 }
+      )
+    );
+
+    const engine = createAIEngine({
+      geminiImageCall,
+      fetchFn: fetchFn as unknown as typeof fetch,
+    });
+
+    const geminiConfig = resolveAIConfig({
+      ...BASE_SETTINGS,
+      geminiApiKey: "test-gemini-key",
+    });
+    const geminiEdited = await engine.editPostImage({
+      image: { base64: "YWJj", mimeType: "image/jpeg" },
+      instruction: "把背景换成暖阳胡桃木书桌并去掉玻璃反光",
+      aspectRatio: "3:4",
+      agent: DEFAULT_AGENT_DEFINITION,
+      config: geminiConfig,
+    });
+    expect(geminiImageCall).toHaveBeenCalledTimes(1);
+    expect(geminiImageCall.mock.calls[0][0].model).toBe("gemini-nano-banana-2.1");
+    expect(geminiImageCall.mock.calls[0][0].aspectRatio).toBe("3:4");
+    expect(geminiImageCall.mock.calls[0][0].prompt).toContain("蝴蝶标本");
+    expect(geminiEdited.mimeType).toBe("image/png");
+
+    const openaiConfig = resolveAIConfig({
+      ...BASE_SETTINGS,
+      aiProvider: "openai_compatible",
+      openaiBaseUrl: "https://api.openai.example/v1",
+      openaiApiKey: "sk-test",
+      openaiImageModel: "gpt-image-1",
+    });
+    const openaiEdited = await engine.editPostImage({
+      image: { base64: "YWJj", mimeType: "image/png" },
+      instruction: "增强蝶翼蓝光通透感",
+      aspectRatio: "1:1",
+      agent: DEFAULT_AGENT_DEFINITION,
+      config: openaiConfig,
+    });
+    expect(fetchFn).toHaveBeenCalledWith(
+      "https://api.openai.example/v1/images/edits",
+      expect.objectContaining({ method: "POST" })
+    );
+    expect(openaiEdited.modelUsed).toBe("gpt-image-1");
+  });
+
+  it("calls OpenAI-compatible /chat/completions endpoint for hotspot teardown and inspiration chat with Agent prompt", async () => {
     const fetchFn = vi.fn().mockImplementation(async (_url: string, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body || "{}"));
       const isChat = String(body.messages?.[0]?.content || "").includes("灵感共创");
@@ -208,8 +316,7 @@ describe("Dual-protocol AI Engine workflows", () => {
         sourceType: "video",
       },
       questions: SAMPLE_QUESTIONS,
-      defaultProduct: SAMPLE_PRODUCT,
-      persona: BASE_SETTINGS.accountPersona,
+      agent: DEFAULT_AGENT_DEFINITION,
       config,
     });
 
@@ -225,10 +332,9 @@ describe("Dual-protocol AI Engine workflows", () => {
       messages: [],
       userText: "帮我构思一篇七夕送礼的帖子",
       images: [],
-      linkedProduct: SAMPLE_PRODUCT,
       linkedHotspot: null,
       currentPost: null,
-      persona: BASE_SETTINGS.accountPersona,
+      agent: DEFAULT_AGENT_DEFINITION,
       config,
     });
 

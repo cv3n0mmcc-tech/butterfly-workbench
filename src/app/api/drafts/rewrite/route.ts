@@ -16,25 +16,18 @@ export async function POST(req: Request) {
         | "gift_angle"
         | "regenerate_titles"
         | "fix_compliance";
-      productId?: number | null;
     };
 
     const db = getDb();
     const settings = db.getSettings();
     const config = resolveAIConfig(settings);
-    const products = db.listProducts();
-    const product =
-      (body.productId
-        ? products.find((p) => p.id === Number(body.productId))
-        : products.find((p) => p.isDefault) || products[0]) || null;
 
     const result = await getAIEngine().rewriteDraft({
       draftTitle: body.draftTitle || "",
       draftBody: body.draftBody || "",
       selectedText: body.selectedText,
       action: body.action,
-      product,
-      persona: settings.accountPersona,
+      agent: settings.agentDefinition,
       config,
     });
 
@@ -42,10 +35,7 @@ export async function POST(req: Request) {
       ? body.draftBody.replace(body.selectedText, result.rewrittenText)
       : result.rewrittenText || body.draftBody;
 
-    const compliance = scanCompliance(
-      `${body.draftTitle}\n${nextBody}`,
-      product?.complianceNote
-    );
+    const compliance = scanCompliance(`${body.draftTitle}\n${nextBody}`);
 
     return NextResponse.json({
       data: {

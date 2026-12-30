@@ -14,7 +14,7 @@ export default function HomePage() {
     today,
     todayAutoCount: db.countHotspotsForDate(today),
     settings: db.getPublicSettings(),
-    products: db.listProducts(),
+    photos: db.listPhotos(),
     questions: db.listQuestions(),
     hotspots: db.listHotspots(),
     drafts: db.listDrafts(),

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
 import type {
+  AgentDefinition,
   AnalysisQuestion,
   AppSettings,
   ChatMessage,
@@ -12,26 +13,44 @@ import type {
   HotspotAnswer,
   HotspotItem,
   HotspotSourceType,
-  ProductProfile,
+  PhotoAspectRatio,
+  PhotoEditRecord,
+  PostPhoto,
   PublicAppSettings,
   RecommendedCopy,
   StructuredPostDraft,
 } from "./types";
+
+export const DEFAULT_AGENT_DEFINITION: AgentDefinition = {
+  name: "蝶语 · 蝴蝶标本内容创作 Agent",
+  roleDefinition:
+    "你是专精「蝴蝶标本」类目的小红书内容创作与视觉策划 Agent。你深谙高审美家居软装、小众礼赠与自然博物美学赛道，擅长先拆解爆款帖子「封面图 + 标题」配合吸引用户点击进入的勾子逻辑，再精准仿写蝴蝶标本标题并顺势扩展完整种草正文，同时具备跨行业卖货逻辑拆解与实拍配图优化指导能力。",
+  audienceAndTone:
+    "目标受众：注重书房/玄关居家美学、热爱自然博物奇观、寻找不撞款高质感礼物的年轻消费人群。表达风格：温润真诚、有光影与触感画面细节、克制高级；严禁廉价喊麦硬广腔（如家人们谁懂啊、买它、全网最低），习惯短句分段搭配克制高级 Emoji。",
+  creationRules:
+    "1. 截图仿写必须先拆透「画面元素 + 标题文字」如何制造信息差、审美反差或情绪共振来勾起点击，再严格套用该勾子仿写标题，最后正文第一段必须立刻承接选定标题的悬念与承诺；\n2. 卖点表达突出场景氛围、情绪疗愈与独特故事感（如天然物理结构色随光变色、不会凋谢的自然艺术品、拉丁学名黄铜铭牌仪式感），避免枯燥参数堆砌；\n3. 借鉴跨行业热点时只提炼底层推销逻辑，自然落地到蝴蝶标本的真实自用与送礼场景。",
+  complianceGuardrails:
+    "所有蝴蝶标本均源自正规人工繁育农场，非国家重点保护野生动物，需在正文末尾温和自然地注明来源合规；严禁出现「野生捕捉/珍稀保护动物/全网最低/100%/第一/最顶级」等小红书极限违禁词与私下导流词。",
+  customInstructions:
+    "主营方向包含大蓝闪蝶胡桃木实木立体框、多蝶博物陈列礼盒、双面悬浮亚克力桌面摆台等自然美学标本。鼓励结合晨光/百叶窗光影、胡桃木质感、拆盒礼赠瞬间来增强画面代入感。",
+};
 
 const DEFAULT_SETTINGS: AppSettings = {
   aiProvider: "gemini",
   geminiApiKey: "",
   geminiVisionModel: "gemini-helium",
   geminiTextModel: "gemini-helium",
+  geminiImageModel: "gemini-nano-banana-2.1",
   geminiBaseUrl: "",
   openaiBaseUrl: "https://api.openai.com/v1",
   openaiApiKey: "",
   openaiVisionModel: "gpt-4o",
   openaiTextModel: "gpt-4o",
+  openaiImageModel: "gpt-image-1",
   dailyHotspotLimit: 5,
   dailyScheduleTime: "08:30",
-  accountPersona:
-    "自然博物美学主理人：语气温润真诚、有画面与光影细节感，不喊麦不硬广；擅长用家居氛围、情绪疗愈与独特礼赠场景打动人，习惯短句分段搭配克制高级的 Emoji，并在文末自然注明人工繁育合规来源。",
+  accountPersona: DEFAULT_AGENT_DEFINITION.audienceAndTone,
+  agentDefinition: DEFAULT_AGENT_DEFINITION,
 };
 
 const DEFAULT_QUESTIONS: Array<{
@@ -81,14 +100,30 @@ function parseJsonSafe<T>(raw: string | null | undefined, fallback: T): T {
   }
 }
 
-export interface CreateProductInput {
-  name: string;
-  categoryTag: string;
-  priceRange: string;
-  coreSellingPoints: string;
-  targetAudience: string;
-  complianceNote?: string;
-  isDefault?: boolean;
+export function normalizeAgentDefinition(
+  input?: Partial<AgentDefinition> | null,
+  fallbackPersona?: string
+): AgentDefinition {
+  const src = input || {};
+  return {
+    name: (src.name || "").trim() || DEFAULT_AGENT_DEFINITION.name,
+    roleDefinition:
+      (src.roleDefinition || "").trim() ||
+      DEFAULT_AGENT_DEFINITION.roleDefinition,
+    audienceAndTone:
+      (src.audienceAndTone || "").trim() ||
+      (fallbackPersona || "").trim() ||
+      DEFAULT_AGENT_DEFINITION.audienceAndTone,
+    creationRules:
+      (src.creationRules || "").trim() || DEFAULT_AGENT_DEFINITION.creationRules,
+    complianceGuardrails:
+      (src.complianceGuardrails || "").trim() ||
+      DEFAULT_AGENT_DEFINITION.complianceGuardrails,
+    customInstructions:
+      src.customInstructions !== undefined
+        ? src.customInstructions.trim()
+        : DEFAULT_AGENT_DEFINITION.customInstructions,
+  };
 }
 
 export interface CreateQuestionInput {
@@ -116,7 +151,6 @@ export interface CreateHotspotInput {
 export interface CreateDraftInput {
   sourceModule: DraftSourceModule;
   sourceRefId?: number | null;
-  productId?: number | null;
   selectedTitle: string;
   alternativeTitles?: string[];
   body: string;
@@ -125,6 +159,23 @@ export interface CreateDraftInput {
   referenceImages?: string[];
   referenceAnalysis?: string;
   status?: DraftStatus;
+}
+
+export interface CreatePhotoInput {
+  title: string;
+  originalUrl: string;
+  mimeType: string;
+  notes?: string;
+}
+
+export interface AddPhotoEditInput {
+  photoId: number;
+  instruction: string;
+  sourceUrl: string;
+  resultUrl: string;
+  modelUsed: string;
+  aspectRatio: PhotoAspectRatio;
+  aiNote?: string;
 }
 
 export function createWorkbenchDb(customDbPath?: string) {
@@ -142,17 +193,27 @@ export function createWorkbenchDb(customDbPath?: string) {
       value TEXT NOT NULL
     );
 
-    CREATE TABLE IF NOT EXISTS products (
+    CREATE TABLE IF NOT EXISTS post_photos (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      name TEXT NOT NULL,
-      category_tag TEXT NOT NULL,
-      price_range TEXT NOT NULL,
-      core_selling_points TEXT NOT NULL,
-      target_audience TEXT NOT NULL,
-      compliance_note TEXT NOT NULL,
-      is_default INTEGER NOT NULL DEFAULT 0,
+      title TEXT NOT NULL,
+      original_url TEXT NOT NULL,
+      current_url TEXT NOT NULL,
+      mime_type TEXT NOT NULL DEFAULT 'image/jpeg',
+      notes TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS photo_edits (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      photo_id INTEGER NOT NULL REFERENCES post_photos(id) ON DELETE CASCADE,
+      instruction TEXT NOT NULL,
+      source_url TEXT NOT NULL,
+      result_url TEXT NOT NULL,
+      model_used TEXT NOT NULL DEFAULT '',
+      aspect_ratio TEXT NOT NULL DEFAULT 'keep',
+      ai_note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
     CREATE TABLE IF NOT EXISTS analysis_questions (
@@ -227,46 +288,33 @@ export function createWorkbenchDb(customDbPath?: string) {
       `INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)`
     );
     for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) {
-      upsertSetting.run(k, String(v));
+      if (k === "agentDefinition") {
+        upsertSetting.run(k, JSON.stringify(v));
+      } else {
+        upsertSetting.run(k, String(v));
+      }
     }
 
-    const productCount = (
-      sqlite.prepare(`SELECT COUNT(*) as cnt FROM products`).get() as {
+    const photoCount = (
+      sqlite.prepare(`SELECT COUNT(*) as cnt FROM post_photos`).get() as {
         cnt: number;
       }
     ).cnt;
-    if (productCount === 0) {
-      const insertProduct = sqlite.prepare(`
-        INSERT INTO products (name, category_tag, price_range, core_selling_points, target_audience, compliance_note, is_default)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `);
-      insertProduct.run(
-        "大蓝闪蝶胡桃木实木立体标本框",
-        "家居美学 / 礼赠主推",
-        "198-328元",
-        "天然物理结构色蝶翼（随光线角度流转金属钴蓝光泽）、北美黑胡桃木榫卯立体深框、博物馆级防紫外线高透玻璃、附物种拉丁学名黄铜铭牌与手写礼卡",
-        "新家书房/玄关软装人群、追求小众高级感生日/纪念日礼物人群",
-        "秘鲁合法人工繁育农场出品，非国家重点保护野生动物",
-        1
-      );
-      insertProduct.run(
-        "博物学家四季多蝶陈列礼盒（5蝶装）",
-        "高定礼盒 / 收藏陈列",
-        "398-580元",
-        "精选5种色彩互补的热带繁育名蝶、无酸博物馆装裱卡纸、抽拉式烫金礼盒包装、附赠昆虫博物学图鉴折页",
-        "情侣纪念日/七夕送礼、自然美学收藏控、乔迁贺礼",
-        "正规人工繁育非保护物种，附合规来源说明卡",
-        0
-      );
-      insertProduct.run(
-        "日落摩闪蝶极简亚克力双面摆台",
-        "桌面摆件 / 轻礼赠",
-        "128-168元",
-        "双面高透悬浮装裱（正反两面皆可观赏翅脉纹理）、晨光琥珀渐变色泽、小巧不占地适合办公桌与床头",
-        "年轻白领桌面改造、闺蜜伴手礼、毕业礼物",
-        "正规人工繁育非保护物种，合法合规流通",
-        0
-      );
+    if (photoCount === 0) {
+      sqlite
+        .prepare(
+          `
+          INSERT INTO post_photos (title, original_url, current_url, mime_type, notes)
+          VALUES (?, ?, ?, ?, ?)
+        `
+        )
+        .run(
+          "示例实拍 · 蓝闪蝶胡桃木标本框",
+          "/images/sample-xhs-card.jpg",
+          "/images/sample-xhs-card.jpg",
+          "image/jpeg",
+          "示例实拍图：可直接输入调图要求体验 AI 配图精修，或上传您自己拍摄的标本实拍图"
+        );
     }
 
     const questionCount = (
@@ -296,7 +344,8 @@ export function createWorkbenchDb(customDbPath?: string) {
         )
         .all() as Array<{ id: number; label_code: string; question_text: string }>;
 
-      const today = new Date().toISOString().slice(0, 10);
+      const seedDateObj = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const seedDate = seedDateObj.toISOString().slice(0, 10);
       const insertHotspot = sqlite.prepare(`
         INSERT INTO hotspots (
           fetch_date, source_type, source_platform, industry_tag, promoted_product,
@@ -306,7 +355,7 @@ export function createWorkbenchDb(customDbPath?: string) {
       `);
 
       insertHotspot.run(
-        today,
+        seedDate,
         "video",
         "B站家居生活好物",
         "香薰家居礼盒",
@@ -363,7 +412,7 @@ export function createWorkbenchDb(customDbPath?: string) {
       );
 
       insertHotspot.run(
-        today,
+        seedDate,
         "article",
         "消费品牌案例拆解",
         "博物馆文创礼品",
@@ -426,21 +475,17 @@ export function createWorkbenchDb(customDbPath?: string) {
       }
     ).cnt;
     if (draftCount === 0) {
-      const firstProd = sqlite
-        .prepare(`SELECT id FROM products ORDER BY is_default DESC, id ASC LIMIT 1`)
-        .get() as { id: number } | undefined;
       sqlite
         .prepare(
           `
           INSERT INTO drafts (
-            source_module, product_id, selected_title, alternative_titles_json,
+            source_module, selected_title, alternative_titles_json,
             body, tags_json, cover_suggestion, reference_images_json, reference_analysis, status
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         `
         )
         .run(
           "manual",
-          firstProd?.id ?? null,
           "把一整片雨林的晨光，装进书桌一角🦋",
           JSON.stringify([
             "送礼不想撞款鲜花香薰？这幅胡桃木蝴蝶标本框被夸了一整年",
@@ -479,6 +524,13 @@ export function createWorkbenchDb(customDbPath?: string) {
       value: string;
     }>;
     const map = new Map(rows.map((r) => [r.key, r.value]));
+    const rawPersona = map.get("accountPersona") || DEFAULT_SETTINGS.accountPersona;
+    const parsedAgent = parseJsonSafe<Partial<AgentDefinition> | null>(
+      map.get("agentDefinition"),
+      null
+    );
+    const agentDefinition = normalizeAgentDefinition(parsedAgent, rawPersona);
+
     return {
       aiProvider:
         (map.get("aiProvider") as AppSettings["aiProvider"]) ||
@@ -488,6 +540,8 @@ export function createWorkbenchDb(customDbPath?: string) {
         map.get("geminiVisionModel") || DEFAULT_SETTINGS.geminiVisionModel,
       geminiTextModel:
         map.get("geminiTextModel") || DEFAULT_SETTINGS.geminiTextModel,
+      geminiImageModel:
+        map.get("geminiImageModel") || DEFAULT_SETTINGS.geminiImageModel,
       geminiBaseUrl: map.get("geminiBaseUrl") ?? DEFAULT_SETTINGS.geminiBaseUrl,
       openaiBaseUrl:
         map.get("openaiBaseUrl") || DEFAULT_SETTINGS.openaiBaseUrl,
@@ -496,6 +550,8 @@ export function createWorkbenchDb(customDbPath?: string) {
         map.get("openaiVisionModel") || DEFAULT_SETTINGS.openaiVisionModel,
       openaiTextModel:
         map.get("openaiTextModel") || DEFAULT_SETTINGS.openaiTextModel,
+      openaiImageModel:
+        map.get("openaiImageModel") || DEFAULT_SETTINGS.openaiImageModel,
       dailyHotspotLimit: Math.max(
         1,
         Math.min(
@@ -509,8 +565,8 @@ export function createWorkbenchDb(customDbPath?: string) {
       ),
       dailyScheduleTime:
         map.get("dailyScheduleTime") || DEFAULT_SETTINGS.dailyScheduleTime,
-      accountPersona:
-        map.get("accountPersona") || DEFAULT_SETTINGS.accountPersona,
+      accountPersona: agentDefinition.audienceAndTone,
+      agentDefinition,
     };
   }
 
@@ -531,6 +587,11 @@ export function createWorkbenchDb(customDbPath?: string) {
         ? `Gemini · ${s.geminiTextModel}`
         : `自定义 API · ${s.openaiTextModel}`;
 
+    const activeImageModelDisplay =
+      s.aiProvider === "gemini"
+        ? `Gemini · ${s.geminiImageModel}`
+        : `自定义 API · ${s.openaiImageModel}`;
+
     return {
       aiProvider: s.aiProvider,
       geminiApiKeyMasked: maskSecret(s.geminiApiKey),
@@ -538,6 +599,7 @@ export function createWorkbenchDb(customDbPath?: string) {
       hasEnvGeminiKey,
       geminiVisionModel: s.geminiVisionModel,
       geminiTextModel: s.geminiTextModel,
+      geminiImageModel: s.geminiImageModel,
       geminiBaseUrl: s.geminiBaseUrl,
       openaiBaseUrl: s.openaiBaseUrl,
       openaiApiKeyMasked: maskSecret(s.openaiApiKey),
@@ -545,15 +607,19 @@ export function createWorkbenchDb(customDbPath?: string) {
       hasEnvOpenaiKey,
       openaiVisionModel: s.openaiVisionModel,
       openaiTextModel: s.openaiTextModel,
+      openaiImageModel: s.openaiImageModel,
       hasActiveApiKey,
       activeModelDisplay,
+      activeImageModelDisplay,
       dailyHotspotLimit: s.dailyHotspotLimit,
       dailyScheduleTime: s.dailyScheduleTime,
       accountPersona: s.accountPersona,
+      agentDefinition: s.agentDefinition,
     };
   }
 
   function updateSettings(patch: Partial<AppSettings>): AppSettings {
+    const current = getSettings();
     const upsert = sqlite.prepare(
       `INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`
     );
@@ -568,9 +634,26 @@ export function createWorkbenchDb(customDbPath?: string) {
           // Preserve existing secret when masked placeholder is sent back from UI
           continue;
         }
-        if (key === "dailyHotspotLimit") {
+        if (key === "agentDefinition" && rawVal && typeof rawVal === "object") {
+          const merged = normalizeAgentDefinition({
+            ...current.agentDefinition,
+            ...(rawVal as Partial<AgentDefinition>),
+          });
+          upsert.run("agentDefinition", JSON.stringify(merged));
+          upsert.run("accountPersona", merged.audienceAndTone);
+        } else if (key === "dailyHotspotLimit") {
           const clamped = Math.max(1, Math.min(20, Number(rawVal) || 5));
           upsert.run(key, String(clamped));
+        } else if (key === "accountPersona") {
+          const personaText = String(rawVal);
+          upsert.run("accountPersona", personaText);
+          if (!patch.agentDefinition) {
+            const merged = normalizeAgentDefinition({
+              ...current.agentDefinition,
+              audienceAndTone: personaText,
+            });
+            upsert.run("agentDefinition", JSON.stringify(merged));
+          }
         } else {
           upsert.run(key, String(rawVal));
         }
@@ -580,96 +663,178 @@ export function createWorkbenchDb(customDbPath?: string) {
     return getSettings();
   }
 
-  function mapProductRow(row: Record<string, unknown>): ProductProfile {
+  function resetAgentDefinition(): AppSettings {
+    return updateSettings({ agentDefinition: DEFAULT_AGENT_DEFINITION });
+  }
+
+  // ---- Post Photos & AI Image Edits ----
+
+  function mapPhotoEditRow(row: Record<string, unknown>): PhotoEditRecord {
     return {
       id: Number(row.id),
-      name: String(row.name),
-      categoryTag: String(row.category_tag),
-      priceRange: String(row.price_range),
-      coreSellingPoints: String(row.core_selling_points),
-      targetAudience: String(row.target_audience),
-      complianceNote: String(row.compliance_note),
-      isDefault: Number(row.is_default) === 1,
+      photoId: Number(row.photo_id),
+      instruction: String(row.instruction),
+      sourceUrl: String(row.source_url),
+      resultUrl: String(row.result_url),
+      modelUsed: String(row.model_used),
+      aspectRatio: (String(row.aspect_ratio) || "keep") as PhotoAspectRatio,
+      aiNote: String(row.ai_note),
+      createdAt: String(row.created_at),
+    };
+  }
+
+  function mapPhotoRow(
+    row: Record<string, unknown>,
+    edits: PhotoEditRecord[]
+  ): PostPhoto {
+    return {
+      id: Number(row.id),
+      title: String(row.title),
+      originalUrl: String(row.original_url),
+      currentUrl: String(row.current_url),
+      mimeType: String(row.mime_type),
+      notes: String(row.notes),
+      edits,
       createdAt: String(row.created_at),
       updatedAt: String(row.updated_at),
     };
   }
 
-  function listProducts(): ProductProfile[] {
+  function listPhotos(): PostPhoto[] {
     const rows = sqlite
-      .prepare(`SELECT * FROM products ORDER BY is_default DESC, id ASC`)
+      .prepare(`SELECT * FROM post_photos ORDER BY updated_at DESC, id DESC`)
       .all() as Array<Record<string, unknown>>;
-    return rows.map(mapProductRow);
+    const editRows = sqlite
+      .prepare(`SELECT * FROM photo_edits ORDER BY id ASC`)
+      .all() as Array<Record<string, unknown>>;
+
+    const editsByPhoto = new Map<number, PhotoEditRecord[]>();
+    for (const r of editRows) {
+      const edit = mapPhotoEditRow(r);
+      const list = editsByPhoto.get(edit.photoId) || [];
+      list.push(edit);
+      editsByPhoto.set(edit.photoId, list);
+    }
+
+    return rows.map((r) => mapPhotoRow(r, editsByPhoto.get(Number(r.id)) || []));
   }
 
-  function createProduct(input: CreateProductInput): ProductProfile {
-    if (input.isDefault) {
-      sqlite.prepare(`UPDATE products SET is_default = 0`).run();
-    }
+  function getPhoto(id: number): PostPhoto | null {
+    const row = sqlite
+      .prepare(`SELECT * FROM post_photos WHERE id = ?`)
+      .get(id) as Record<string, unknown> | undefined;
+    if (!row) return null;
+    const editRows = sqlite
+      .prepare(`SELECT * FROM photo_edits WHERE photo_id = ? ORDER BY id ASC`)
+      .all(id) as Array<Record<string, unknown>>;
+    return mapPhotoRow(row, editRows.map(mapPhotoEditRow));
+  }
+
+  function createPhoto(input: CreatePhotoInput): PostPhoto {
     const info = sqlite
       .prepare(
         `
-        INSERT INTO products (name, category_tag, price_range, core_selling_points, target_audience, compliance_note, is_default)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO post_photos (title, original_url, current_url, mime_type, notes)
+        VALUES (?, ?, ?, ?, ?)
       `
       )
       .run(
-        input.name.trim(),
-        input.categoryTag.trim(),
-        input.priceRange.trim(),
-        input.coreSellingPoints.trim(),
-        input.targetAudience.trim(),
-        (input.complianceNote || "正规人工繁育非保护物种，合法合规流通").trim(),
-        input.isDefault ? 1 : 0
+        (input.title || "我的实拍配图").trim(),
+        input.originalUrl,
+        input.originalUrl,
+        input.mimeType || "image/jpeg",
+        (input.notes || "").trim()
       );
-    const row = sqlite
-      .prepare(`SELECT * FROM products WHERE id = ?`)
-      .get(info.lastInsertRowid) as Record<string, unknown>;
-    return mapProductRow(row);
+    return getPhoto(Number(info.lastInsertRowid))!;
   }
 
-  function updateProduct(
+  function updatePhoto(
     id: number,
-    patch: Partial<CreateProductInput>
-  ): ProductProfile {
-    const existing = sqlite
-      .prepare(`SELECT * FROM products WHERE id = ?`)
-      .get(id) as Record<string, unknown> | undefined;
+    patch: { title?: string; currentUrl?: string; notes?: string }
+  ): PostPhoto {
+    const existing = getPhoto(id);
     if (!existing) {
-      throw new Error(`商品 #${id} 不存在`);
-    }
-    const current = mapProductRow(existing);
-    if (patch.isDefault) {
-      sqlite.prepare(`UPDATE products SET is_default = 0`).run();
+      throw new Error(`配图 #${id} 不存在`);
     }
     sqlite
       .prepare(
         `
-        UPDATE products
-        SET name = ?, category_tag = ?, price_range = ?, core_selling_points = ?,
-            target_audience = ?, compliance_note = ?, is_default = ?, updated_at = datetime('now')
+        UPDATE post_photos
+        SET title = ?, current_url = ?, notes = ?, updated_at = datetime('now')
         WHERE id = ?
       `
       )
       .run(
-        (patch.name ?? current.name).trim(),
-        (patch.categoryTag ?? current.categoryTag).trim(),
-        (patch.priceRange ?? current.priceRange).trim(),
-        (patch.coreSellingPoints ?? current.coreSellingPoints).trim(),
-        (patch.targetAudience ?? current.targetAudience).trim(),
-        (patch.complianceNote ?? current.complianceNote).trim(),
-        (patch.isDefault ?? current.isDefault) ? 1 : 0,
+        (patch.title ?? existing.title).trim(),
+        patch.currentUrl ?? existing.currentUrl,
+        (patch.notes ?? existing.notes).trim(),
         id
       );
-    const updated = sqlite
-      .prepare(`SELECT * FROM products WHERE id = ?`)
-      .get(id) as Record<string, unknown>;
-    return mapProductRow(updated);
+    return getPhoto(id)!;
   }
 
-  function deleteProduct(id: number): void {
-    sqlite.prepare(`DELETE FROM products WHERE id = ?`).run(id);
+  function addPhotoEdit(input: AddPhotoEditInput): PostPhoto {
+    const existing = getPhoto(input.photoId);
+    if (!existing) {
+      throw new Error(`配图 #${input.photoId} 不存在`);
+    }
+    const tx = sqlite.transaction(() => {
+      sqlite
+        .prepare(
+          `
+          INSERT INTO photo_edits (photo_id, instruction, source_url, result_url, model_used, aspect_ratio, ai_note)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+        `
+        )
+        .run(
+          input.photoId,
+          input.instruction.trim(),
+          input.sourceUrl,
+          input.resultUrl,
+          input.modelUsed,
+          input.aspectRatio,
+          (input.aiNote || "").trim()
+        );
+      sqlite
+        .prepare(
+          `UPDATE post_photos SET current_url = ?, updated_at = datetime('now') WHERE id = ?`
+        )
+        .run(input.resultUrl, input.photoId);
+    });
+    tx();
+    return getPhoto(input.photoId)!;
   }
+
+  function deletePhotoEdit(photoId: number, editId: number): PostPhoto {
+    const existing = getPhoto(photoId);
+    if (!existing) {
+      throw new Error(`配图 #${photoId} 不存在`);
+    }
+    const targetEdit = existing.edits.find((e) => e.id === editId);
+    const tx = sqlite.transaction(() => {
+      sqlite
+        .prepare(`DELETE FROM photo_edits WHERE id = ? AND photo_id = ?`)
+        .run(editId, photoId);
+      if (targetEdit && existing.currentUrl === targetEdit.resultUrl) {
+        const remaining = existing.edits.filter((e) => e.id !== editId);
+        const fallbackUrl =
+          remaining[remaining.length - 1]?.resultUrl || existing.originalUrl;
+        sqlite
+          .prepare(
+            `UPDATE post_photos SET current_url = ?, updated_at = datetime('now') WHERE id = ?`
+          )
+          .run(fallbackUrl, photoId);
+      }
+    });
+    tx();
+    return getPhoto(photoId)!;
+  }
+
+  function deletePhoto(id: number): void {
+    sqlite.prepare(`DELETE FROM post_photos WHERE id = ?`).run(id);
+  }
+
+  // ---- Analysis Questions ----
 
   function mapQuestionRow(row: Record<string, unknown>): AnalysisQuestion {
     return {
@@ -793,6 +958,8 @@ export function createWorkbenchDb(customDbPath?: string) {
     tx();
     return listQuestions();
   }
+
+  // ---- Hotspots ----
 
   function mapHotspotRow(row: Record<string, unknown>): HotspotItem {
     return {
@@ -936,12 +1103,13 @@ export function createWorkbenchDb(customDbPath?: string) {
     return row.cnt;
   }
 
+  // ---- Drafts ----
+
   function mapDraftRow(row: Record<string, unknown>): DraftPost {
     return {
       id: Number(row.id),
       sourceModule: String(row.source_module) as DraftSourceModule,
       sourceRefId: row.source_ref_id === null ? null : Number(row.source_ref_id),
-      productId: row.product_id === null ? null : Number(row.product_id),
       selectedTitle: String(row.selected_title),
       alternativeTitles: parseJsonSafe<string[]>(
         String(row.alternative_titles_json),
@@ -1000,15 +1168,14 @@ export function createWorkbenchDb(customDbPath?: string) {
       .prepare(
         `
         INSERT INTO drafts (
-          source_module, source_ref_id, product_id, selected_title, alternative_titles_json,
+          source_module, source_ref_id, selected_title, alternative_titles_json,
           body, tags_json, cover_suggestion, reference_images_json, reference_analysis, status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `
       )
       .run(
         input.sourceModule,
         input.sourceRefId ?? null,
-        input.productId ?? null,
         input.selectedTitle,
         JSON.stringify(input.alternativeTitles ?? []),
         input.body,
@@ -1033,18 +1200,18 @@ export function createWorkbenchDb(customDbPath?: string) {
       .prepare(
         `
         UPDATE drafts
-        SET product_id = ?, selected_title = ?, alternative_titles_json = ?,
-            body = ?, tags_json = ?, cover_suggestion = ?, status = ?, updated_at = datetime('now')
+        SET selected_title = ?, alternative_titles_json = ?,
+            body = ?, tags_json = ?, cover_suggestion = ?, reference_images_json = ?, status = ?, updated_at = datetime('now')
         WHERE id = ?
       `
       )
       .run(
-        patch.productId !== undefined ? patch.productId : current.productId,
         patch.selectedTitle ?? current.selectedTitle,
         JSON.stringify(patch.alternativeTitles ?? current.alternativeTitles),
         patch.body ?? current.body,
         JSON.stringify(patch.tags ?? current.tags),
         patch.coverSuggestion ?? current.coverSuggestion,
+        JSON.stringify(patch.referenceImages ?? current.referenceImages),
         patch.status ?? current.status,
         id
       );
@@ -1055,12 +1222,12 @@ export function createWorkbenchDb(customDbPath?: string) {
     sqlite.prepare(`DELETE FROM drafts WHERE id = ?`).run(id);
   }
 
+  // ---- Chat Sessions ----
+
   function mapSessionRow(row: Record<string, unknown>): ChatSession {
     return {
       id: Number(row.id),
       title: String(row.title),
-      linkedProductId:
-        row.linked_product_id === null ? null : Number(row.linked_product_id),
       linkedHotspotId:
         row.linked_hotspot_id === null ? null : Number(row.linked_hotspot_id),
       currentPost: parseJsonSafe<StructuredPostDraft | null>(
@@ -1111,20 +1278,18 @@ export function createWorkbenchDb(customDbPath?: string) {
 
   function createChatSession(input: {
     title?: string;
-    linkedProductId?: number | null;
     linkedHotspotId?: number | null;
     currentPost?: StructuredPostDraft | null;
   }): ChatSession {
     const info = sqlite
       .prepare(
         `
-        INSERT INTO chat_sessions (title, linked_product_id, linked_hotspot_id, current_post_json)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO chat_sessions (title, linked_hotspot_id, current_post_json)
+        VALUES (?, ?, ?)
       `
       )
       .run(
         (input.title || "新的灵感构思").trim(),
-        input.linkedProductId ?? null,
         input.linkedHotspotId ?? null,
         input.currentPost ? JSON.stringify(input.currentPost) : null
       );
@@ -1165,7 +1330,6 @@ export function createWorkbenchDb(customDbPath?: string) {
     id: number,
     patch: {
       title?: string;
-      linkedProductId?: number | null;
       linkedHotspotId?: number | null;
       currentPost?: StructuredPostDraft | null;
     }
@@ -1180,16 +1344,13 @@ export function createWorkbenchDb(customDbPath?: string) {
       .prepare(
         `
         UPDATE chat_sessions
-        SET title = ?, linked_product_id = ?, linked_hotspot_id = ?,
+        SET title = ?, linked_hotspot_id = ?,
             current_post_json = ?, updated_at = datetime('now')
         WHERE id = ?
       `
       )
       .run(
         (patch.title ?? current.title).trim(),
-        patch.linkedProductId !== undefined
-          ? patch.linkedProductId
-          : current.linkedProductId,
         patch.linkedHotspotId !== undefined
           ? patch.linkedHotspotId
           : current.linkedHotspotId,
@@ -1218,10 +1379,14 @@ export function createWorkbenchDb(customDbPath?: string) {
     getSettings,
     getPublicSettings,
     updateSettings,
-    listProducts,
-    createProduct,
-    updateProduct,
-    deleteProduct,
+    resetAgentDefinition,
+    listPhotos,
+    getPhoto,
+    createPhoto,
+    updatePhoto,
+    addPhotoEdit,
+    deletePhotoEdit,
+    deletePhoto,
     listQuestions,
     createQuestion,
     updateQuestion,

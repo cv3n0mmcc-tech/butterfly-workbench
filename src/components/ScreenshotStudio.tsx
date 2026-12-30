@@ -1,15 +1,30 @@
 "use client";
 
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
-import { ImagePlus, Sparkles, UploadCloud, X } from "lucide-react";
+import {
+  ArrowRight,
+  ImagePlus,
+  Sparkles,
+  UploadCloud,
+  Wand2,
+  X,
+} from "lucide-react";
 import { type EditablePostValue, PostEditor } from "./PostEditor";
 import { apiRequest } from "@/lib/ui-helpers";
-import type { DraftPost, ProductProfile } from "@/lib/types";
+import type {
+  DraftPost,
+  ImitatedTitleOption,
+  PostPhoto,
+  ScreenshotHookBreakdown,
+} from "@/lib/types";
 
 interface ScreenshotStudioProps {
-  products: ProductProfile[];
+  photos: PostPhoto[];
+  hasActiveApiKey: boolean;
+  activeCoverUrl?: string;
+  onSelectCoverUrl: (url: string) => void;
+  onOpenPhotoStudio: () => void;
   onDraftSaved: (draft: DraftPost) => void;
-  onOpenProducts: () => void;
   onMissingApiKey: () => void;
   onNotify: (msg: string) => void;
 }
@@ -21,56 +36,81 @@ const DIRECTION_CHIPS = [
   "主打乔迁新居玄关装饰不撞款",
 ];
 
+const INITIAL_HOOK: ScreenshotHookBreakdown = {
+  extractedTitle: "示范参考：把一片热带雨林装进书桌，阳光照进来时它真的在发光",
+  imageHook: "暖阳百叶窗侧逆光特写 + 胡桃木质感边框 + 钴蓝色蝶翼金属反光视觉焦点",
+  titleHook: "用「把雨林装进书桌」+「阳光照进来在发光」制造强烈画面悬念与审美好奇缺口",
+  synergyLogic:
+    "封面先用克制干净的光影反差吸引审美人群停留，标题不直接喊卖货，而是点破「会随光发光」的反常识细节，图给视觉冲击、标题给好奇理由，促使读者忍不住点进帖子看清到底是什么物件。",
+  reusableFormula: "高质感局部光影视觉焦点（图）+ 制造反常识/情绪好奇缺口（标题）",
+};
+
+const INITIAL_TITLE_OPTIONS: ImitatedTitleOption[] = [
+  {
+    title: "把一整片雨林的晨光，装进书桌一角🦋",
+    angle: "光影氛围",
+    hookMatch: "配合窗边侧逆光标本实拍图，突出书桌一角的静态美感与光影流动",
+  },
+  {
+    title: "花两百多买一幅“会随光变色”的标本？被问爆了",
+    angle: "悬念反差",
+    hookMatch: "用价格+“随光变色”反常识钩子配合蝶翼折射特写，拉高点击好奇心",
+  },
+  {
+    title: "送礼不想再撞款香薰鲜花？这只蓝闪蝶太绝了",
+    angle: "礼赠痛点",
+    hookMatch: "直击送礼撞款焦虑，配图展示礼盒拆封与拉丁学名黄铜铭牌细节",
+  },
+  {
+    title: "没有一滴蓝色颜料？阳光落下来时它在发光✨",
+    angle: "博物奇观",
+    hookMatch: "用物理结构色冷知识做信息差，配图用微距突出鳞片金属钴蓝光泽",
+  },
+];
+
 export function ScreenshotStudio({
-  products,
+  photos,
+  hasActiveApiKey,
+  activeCoverUrl,
+  onSelectCoverUrl,
+  onOpenPhotoStudio,
   onDraftSaved,
-  onOpenProducts,
   onMissingApiKey,
   onNotify,
 }: ScreenshotStudioProps) {
   const fileInputId = useId();
-  const productSelectId = useId();
+  const origTitleInputId = useId();
   const directionInputId = useId();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const defaultProduct =
-    products.find((p) => p.isDefault) || products[0] || null;
-
-  const [selectedProductId, setSelectedProductId] = useState<number | null>(
-    defaultProduct?.id ?? null
-  );
   const [imageUrls, setImageUrls] = useState<string[]>([
     "/images/sample-xhs-card.jpg",
   ]);
+  const [originalTitle, setOriginalTitle] = useState("");
   const [directionNote, setDirectionNote] = useState("");
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [generating, setGenerating] = useState(false);
+  const [analyzingHook, setAnalyzingHook] = useState(false);
+  const [expandingCopy, setExpandingCopy] = useState(false);
+  const [runningFull, setRunningFull] = useState(false);
   const [savingDraft, setSavingDraft] = useState(false);
 
+  const [hookBreakdown, setHookBreakdown] =
+    useState<ScreenshotHookBreakdown>(INITIAL_HOOK);
   const [referenceAnalysis, setReferenceAnalysis] = useState(
-    "示范参考结构：暖光木质书桌实景封面 + 对比鲜花易逝突出蝴蝶标本长久陪伴价值 + 物理结构色冷知识提升审美溢价。"
+    "原帖标题：「把一片热带雨林装进书桌」｜ 图文配合点击逻辑：封面用光影反差抓眼 + 标题制造「随光变色」好奇缺口，引流点击进帖。"
   );
+  const [titleOptions, setTitleOptions] = useState<ImitatedTitleOption[]>(
+    INITIAL_TITLE_OPTIONS
+  );
+
   const [post, setPost] = useState<EditablePostValue>({
-    title: "把一整片雨林的晨光，装进书桌一角🦋",
-    altTitles: [
-      "花两百多买一幅“会随光变色”的自然标本？放书房被夸爆了",
-      "送礼不想再撞款香薰鲜花？这只胡桃木蓝闪蝶太惊艳",
-      "书房软装最后一块拼图：阳光落下来时它在发光",
-    ],
+    title: INITIAL_TITLE_OPTIONS[0].title,
+    altTitles: INITIAL_TITLE_OPTIONS.slice(1).map((t) => t.title),
     body: "周末整理书桌，把新装裱好的大蓝闪蝶胡桃木框摆在了窗边。\n\n百叶窗的光落下来那一刻，原本深邃的翅面突然泛起一层金属钴蓝色的微光——它不是印出来的颜料，而是亿万年演化出的天然物理结构色，稍微侧一点头，整片蓝色就像海面一样流动起来✨\n\n北美黑胡桃木深框做了防尘防紫外线玻璃密封，下方镶着拉丁学名黄铜铭牌。不管是摆在自己阅读角发呆欣赏，还是当生日纪念日礼物送给重要的人，都是一份不会凋谢的自然心意。\n\n🦋 温馨说明：标本源自正规人工繁育农场，非国家保护野生动物，安心收藏自然造物之美。",
     tags: ["蝴蝶标本", "大蓝闪蝶", "书房软装", "小众高级感礼物", "桌面改造"],
     coverSuggestion: "清晨自然侧逆光45°拍摄胡桃木框与尤加利叶同框，突出蝶翼金属折射",
   });
-
-  useEffect(() => {
-    if (!selectedProductId && defaultProduct) {
-      setSelectedProductId(defaultProduct.id);
-    }
-  }, [defaultProduct, selectedProductId]);
-
-  const activeProduct =
-    products.find((p) => p.id === selectedProductId) || defaultProduct;
 
   const uploadFiles = useCallback(
     async (files: File[]) => {
@@ -97,7 +137,7 @@ export function ScreenshotStudio({
               : prev;
           return [...withoutSample, ...res.files.map((x) => x.url)].slice(0, 6);
         });
-        onNotify(`已载入 ${res.files.length} 张小红书参考截图`);
+        onNotify(`已载入 ${res.files.length} 张平台参考帖截图`);
       } catch (err) {
         onNotify((err as Error).message || "截图上传失败");
       } finally {
@@ -130,16 +170,126 @@ export function ScreenshotStudio({
     return () => window.removeEventListener("paste", handlePaste);
   }, [uploadFiles]);
 
-  const handleGenerate = async () => {
+  // Step 1 + 2: Dissect title+image click-hook logic and imitate butterfly titles
+  const handleAnalyzeHookAndTitles = async () => {
     if (imageUrls.length === 0) {
-      onNotify("请先上传或粘贴至少 1 张小红书参考帖截图");
+      onNotify("请先上传或粘贴至少 1 张平台参考帖截图");
       return;
     }
-    setGenerating(true);
+    if (!hasActiveApiKey) {
+      onMissingApiKey();
+      return;
+    }
+    setAnalyzingHook(true);
+    try {
+      const res = await apiRequest<{
+        hookBreakdown: ScreenshotHookBreakdown;
+        referenceAnalysis: string;
+        titleOptions: ImitatedTitleOption[];
+        titles: string[];
+      }>("/api/screenshot/generate", {
+        method: "POST",
+        body: JSON.stringify({
+          stage: "analyze_and_titles",
+          imageUrls,
+          originalTitle: originalTitle.trim() || undefined,
+          directionNote,
+        }),
+      });
+
+      setHookBreakdown(res.hookBreakdown);
+      setReferenceAnalysis(res.referenceAnalysis);
+      setTitleOptions(res.titleOptions);
+      if (res.titles.length > 0) {
+        setPost((prev) => ({
+          ...prev,
+          title: res.titles[0],
+          altTitles: res.titles.slice(1),
+        }));
+      }
+      onNotify("已拆解图文点击勾子逻辑并生成仿写标题，挑好标题后可点击「扩展完整文案」");
+    } catch (err) {
+      const typed = err as Error & { code?: string };
+      if (typed.code === "MISSING_API_KEY") {
+        onMissingApiKey();
+      } else {
+        onNotify(typed.message || "拆解图文勾子与仿写标题失败");
+      }
+    } finally {
+      setAnalyzingHook(false);
+    }
+  };
+
+  // Step 3: Expand full Xiaohongshu copy from the selected imitated title + hook logic
+  const handleExpandCopyFromTitle = async () => {
+    if (!post.title.trim()) {
+      onNotify("请先选定或输入一个仿写标题，再扩展正文文案");
+      return;
+    }
+    if (!hasActiveApiKey) {
+      onMissingApiKey();
+      return;
+    }
+    setExpandingCopy(true);
+    try {
+      const res = await apiRequest<{
+        expansion: {
+          body: string;
+          tags: string[];
+          coverSuggestion: string;
+          altTitles: string[];
+        };
+      }>("/api/screenshot/generate", {
+        method: "POST",
+        body: JSON.stringify({
+          stage: "expand_copy",
+          selectedTitle: post.title,
+          hookBreakdown,
+          referenceAnalysis,
+          imageUrls: activeCoverUrl ? [activeCoverUrl] : imageUrls,
+          directionNote,
+        }),
+      });
+
+      const exp = res.expansion;
+      setPost((prev) => ({
+        ...prev,
+        body: exp.body || prev.body,
+        tags: exp.tags.length > 0 ? exp.tags : prev.tags,
+        coverSuggestion: exp.coverSuggestion || prev.coverSuggestion,
+        altTitles:
+          prev.altTitles.length > 0 ? prev.altTitles : exp.altTitles || [],
+      }));
+      onNotify("已依据选定标题与点击勾子逻辑，扩展出完整蝴蝶标本文案");
+    } catch (err) {
+      const typed = err as Error & { code?: string };
+      if (typed.code === "MISSING_API_KEY") {
+        onMissingApiKey();
+      } else {
+        onNotify(typed.message || "扩展文案失败");
+      }
+    } finally {
+      setExpandingCopy(false);
+    }
+  };
+
+  // One-click full 3-step run
+  const handleGenerateFull = async () => {
+    if (imageUrls.length === 0) {
+      onNotify("请先上传或粘贴至少 1 张平台参考帖截图");
+      return;
+    }
+    if (!hasActiveApiKey) {
+      onMissingApiKey();
+      return;
+    }
+    setRunningFull(true);
     try {
       const res = await apiRequest<{
         generation: {
+          hookBreakdown: ScreenshotHookBreakdown;
           referenceAnalysis: string;
+          titleOptions: ImitatedTitleOption[];
           titles: string[];
           body: string;
           tags: string[];
@@ -148,15 +298,18 @@ export function ScreenshotStudio({
       }>("/api/screenshot/generate", {
         method: "POST",
         body: JSON.stringify({
+          stage: "full",
           imageUrls,
-          productId: selectedProductId,
+          originalTitle: originalTitle.trim() || undefined,
           directionNote,
           autoSaveDraft: false,
         }),
       });
 
       const gen = res.generation;
+      setHookBreakdown(gen.hookBreakdown);
       setReferenceAnalysis(gen.referenceAnalysis);
+      setTitleOptions(gen.titleOptions || []);
       setPost({
         title: gen.titles[0] || "蝴蝶标本种草笔记",
         altTitles: gen.titles.slice(1),
@@ -164,17 +317,28 @@ export function ScreenshotStudio({
         tags: gen.tags,
         coverSuggestion: gen.coverSuggestion,
       });
-      onNotify("已完成原帖结构拆解并生成蝴蝶标本推销文案");
+      onNotify("已完成图文勾子拆解、标题仿写与完整文案扩展");
     } catch (err) {
       const typed = err as Error & { code?: string };
       if (typed.code === "MISSING_API_KEY") {
         onMissingApiKey();
       } else {
-        onNotify(typed.message || "AI 识图生成失败");
+        onNotify(typed.message || "全流程生成失败");
       }
     } finally {
-      setGenerating(false);
+      setRunningFull(false);
     }
+  };
+
+  const handleChooseTitleOption = (chosen: string) => {
+    const others = titleOptions
+      .map((o) => o.title)
+      .filter((t) => t !== chosen);
+    setPost((prev) => ({
+      ...prev,
+      title: chosen,
+      altTitles: others,
+    }));
   };
 
   const handleSaveToDrafts = async () => {
@@ -184,13 +348,14 @@ export function ScreenshotStudio({
         method: "POST",
         body: JSON.stringify({
           sourceModule: "screenshot",
-          productId: selectedProductId,
           selectedTitle: post.title,
           alternativeTitles: post.altTitles,
           body: post.body,
           tags: post.tags,
           coverSuggestion: post.coverSuggestion || "",
-          referenceImages: imageUrls,
+          referenceImages: activeCoverUrl
+            ? [activeCoverUrl, ...imageUrls.filter((u) => u !== activeCoverUrl)]
+            : imageUrls,
           referenceAnalysis,
           status: "draft",
         }),
@@ -204,20 +369,24 @@ export function ScreenshotStudio({
     }
   };
 
+  const busy = analyzingHook || expandingCopy || runningFull || uploading;
+  const previewCover =
+    activeCoverUrl || photos[0]?.currentUrl || imageUrls[0];
+
   return (
     <div className="wb-split-studio">
-      {/* Left Column: Reference Screenshot Upload & Product Selection */}
+      {/* Left Column: Reference Screenshot & Original Title Input */}
       <section
         className="wb-card"
-        aria-label="参考截图与商品配置"
+        aria-label="参考帖截图与输入配置"
         style={{ display: "flex", flexDirection: "column", gap: "1rem" }}
       >
         <div>
           <h2 style={{ fontSize: "1rem", fontWeight: 600, marginBlockEnd: "0.2rem" }}>
-            1. 上传小红书参考帖截图
+            上传平台参考帖截图
           </h2>
           <p className="wb-hint">
-            支持拖拽、点击上传或直接按 <code>Ctrl+V</code> 粘贴截图（最多 6 张，可同时传入封面 + 内页正文图）。
+            上传想借鉴的爆款帖子截图（包含封面图与标题），支持拖拽或 <code>Ctrl+V</code> 直接粘贴。
           </p>
         </div>
 
@@ -242,9 +411,9 @@ export function ScreenshotStudio({
             style={{ color: "var(--accent-forest)", marginBlockEnd: "0.35rem" }}
           />
           <div style={{ fontSize: "0.88rem", fontWeight: 500 }}>
-            {uploading ? "正在上传截图..." : "点击选择或拖拽小红书截图到这里"}
+            {uploading ? "正在上传参考截图..." : "点击选择或拖拽参考帖截图到这里"}
           </div>
-          <div className="wb-hint">支持 PNG / JPG / WebP（单张 ≤ 10MB）</div>
+          <div className="wb-hint">建议包含封面主图与原帖标题（支持 1–6 张）</div>
           <input
             ref={fileInputRef}
             id={fileInputId}
@@ -269,7 +438,7 @@ export function ScreenshotStudio({
                 alignItems: "center",
               }}
             >
-              <span className="wb-hint">已选参考图（{imageUrls.length}/6）</span>
+              <span className="wb-hint">参考帖截图（{imageUrls.length}/6）</span>
               <button
                 type="button"
                 className="wb-btn wb-btn-ghost wb-btn-sm"
@@ -314,40 +483,22 @@ export function ScreenshotStudio({
           }}
         >
           <div className="wb-field">
-            <div className="wb-label">
-              <label htmlFor={productSelectId}>2. 选择本次推销的蝴蝶标本款式</label>
-              <button
-                type="button"
-                className="wb-btn wb-btn-ghost wb-btn-sm"
-                onClick={onOpenProducts}
-              >
-                管理商品库
-              </button>
-            </div>
-            <select
-              id={productSelectId}
-              className="wb-select"
-              value={selectedProductId ?? ""}
-              onChange={(e) =>
-                setSelectedProductId(e.target.value ? Number(e.target.value) : null)
-              }
-            >
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}（{p.priceRange}）
-                </option>
-              ))}
-            </select>
-            {activeProduct ? (
-              <div className="wb-hint" style={{ marginBlockStart: "0.2rem" }}>
-                卖点摘要：{activeProduct.coreSellingPoints.slice(0, 58)}...
-              </div>
-            ) : null}
+            <label htmlFor={origTitleInputId} className="wb-label">
+              <span>原帖标题（选填，留空则自动从截图识别）</span>
+            </label>
+            <input
+              id={origTitleInputId}
+              type="text"
+              className="wb-input"
+              value={originalTitle}
+              onChange={(e) => setOriginalTitle(e.target.value)}
+              placeholder="若截图未截全原帖标题，可在此手动补充..."
+            />
           </div>
 
-          <div className="wb-field" style={{ marginBlockEnd: "0.75rem" }}>
+          <div className="wb-field" style={{ marginBlockEnd: "0.85rem" }}>
             <label htmlFor={directionInputId} className="wb-label">
-              <span>3. 本篇推销切入方向（选填）</span>
+              <span>本次蝴蝶标本仿写方向（选填）</span>
             </label>
             <input
               id={directionInputId}
@@ -355,7 +506,7 @@ export function ScreenshotStudio({
               className="wb-input"
               value={directionNote}
               onChange={(e) => setDirectionNote(e.target.value)}
-              placeholder="例如：主打七夕送男友书房桌面礼物，突出不凋谢..."
+              placeholder="例如：主打纪念日送礼或晨光折射..."
             />
             <div
               style={{
@@ -379,36 +530,203 @@ export function ScreenshotStudio({
             </div>
           </div>
 
-          <button
-            type="button"
-            id="btn-generate-from-screenshot"
-            className="wb-btn wb-btn-primary"
-            style={{ width: "100%", paddingBlock: "0.72rem" }}
-            disabled={generating || uploading}
-            onClick={handleGenerate}
-          >
-            <Sparkles size={16} />
-            {generating
-              ? "AI 正在识图拆解并撰写文案..."
-              : "AI 拆解截图并生成蝴蝶标本文案"}
-          </button>
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+            <button
+              type="button"
+              id="btn-analyze-hook-titles"
+              className="wb-btn wb-btn-primary"
+              style={{ width: "100%", paddingBlock: "0.72rem" }}
+              disabled={busy}
+              onClick={() => void handleAnalyzeHookAndTitles()}
+            >
+              <Sparkles size={16} />
+              {analyzingHook
+                ? "Agent 正在拆解图文勾子并仿写标题..."
+                : "步骤 1 & 2：拆解图文点击勾子并仿写标题"}
+            </button>
+            <button
+              type="button"
+              id="btn-generate-from-screenshot"
+              className="wb-btn wb-btn-soft"
+              style={{ width: "100%" }}
+              disabled={busy}
+              onClick={() => void handleGenerateFull()}
+            >
+              <Wand2 size={15} />
+              {runningFull
+                ? "正在一键拆勾子 + 仿标题 + 扩文案..."
+                : "一键全流程（拆勾子 → 仿标题 → 扩展文案）"}
+            </button>
+          </div>
         </div>
       </section>
 
-      {/* Right Column: Online Refinement & Mobile Preview */}
-      <section aria-label="在线文案精修与预览">
-        <PostEditor
-          value={post}
-          onChange={setPost}
-          productId={selectedProductId}
-          complianceNote={activeProduct?.complianceNote}
-          previewImage={imageUrls[0]}
-          referenceAnalysis={referenceAnalysis}
-          onSaveDraft={handleSaveToDrafts}
-          saving={savingDraft}
-          onMissingApiKey={onMissingApiKey}
-          onNotify={onNotify}
-        />
+      {/* Right Column: 3-Step Visual Workflow */}
+      <section
+        aria-label="图文勾子拆解、仿写标题与文案扩展"
+        style={{ display: "flex", flexDirection: "column", gap: "1rem" }}
+      >
+        {/* Stage 1: Title + Image Click-Hook Synergy Breakdown */}
+        <div className="wb-card wb-stage-card">
+          <div className="wb-stage-header">
+            <span className="wb-qa-badge">1</span>
+            <div>
+              <h3 style={{ fontSize: "0.96rem", fontWeight: 600 }}>
+                原帖「标题 + 配图」吸引点击勾子逻辑拆解
+              </h3>
+              <p className="wb-hint">
+                剖析封面视觉与标题文字如何打配合、勾起用户忍不住点进帖子的心理动因
+              </p>
+            </div>
+          </div>
+
+          {hookBreakdown.extractedTitle ? (
+            <div className="wb-card-subtle" style={{ fontSize: "0.85rem", padding: "0.55rem 0.85rem" }}>
+              <span className="wb-hint">识别原帖标题：</span>
+              <strong>{hookBreakdown.extractedTitle}</strong>
+            </div>
+          ) : null}
+
+          <div className="wb-hook-grid">
+            <div className="wb-hook-cell">
+              <div className="wb-hook-cell-label">封面画面钩子（图）</div>
+              <p>{hookBreakdown.imageHook || "等待拆解上传的参考帖截图..."}</p>
+            </div>
+            <div className="wb-hook-cell">
+              <div className="wb-hook-cell-label">文字诱饵钩子（标题）</div>
+              <p>{hookBreakdown.titleHook || "等待拆解参考帖标题..."}</p>
+            </div>
+          </div>
+
+          <div className="wb-hook-synergy">
+            <div className="wb-hook-synergy-title">
+              核心：图与标题配合吸引点击的勾子逻辑
+            </div>
+            <p>{hookBreakdown.synergyLogic}</p>
+            {hookBreakdown.reusableFormula ? (
+              <div className="wb-formula-bar" style={{ marginBlockStart: "0.55rem" }}>
+                <strong>可复用点击公式：</strong>
+                {hookBreakdown.reusableFormula}
+              </div>
+            ) : null}
+          </div>
+        </div>
+
+        {/* Stage 2: Imitated Butterfly Specimen Titles + Trigger Stage 3 */}
+        <div className="wb-card wb-stage-card">
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "0.75rem",
+              flexWrap: "wrap",
+            }}
+          >
+            <div className="wb-stage-header" style={{ margin: 0 }}>
+              <span className="wb-qa-badge">2</span>
+              <div>
+                <h3 style={{ fontSize: "0.96rem", fontWeight: 600 }}>
+                  套用勾子仿写蝴蝶标本标题
+                </h3>
+                <p className="wb-hint">
+                  点选最心仪的一条仿写标题（也可在下方直接微调），再继而扩展正文
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              id="btn-expand-copy-from-title"
+              className="wb-btn wb-btn-primary wb-btn-sm"
+              disabled={busy || !post.title.trim()}
+              onClick={() => void handleExpandCopyFromTitle()}
+            >
+              <ArrowRight size={14} />
+              {expandingCopy
+                ? "正在依据选定标题扩展文案..."
+                : "步骤 3：依据选定标题扩展完整文案"}
+            </button>
+          </div>
+
+          <div className="wb-title-options" style={{ marginBlockEnd: 0 }}>
+            {titleOptions.map((opt, idx) => {
+              const active = opt.title === post.title;
+              return (
+                <button
+                  key={`${idx}-${opt.title}`}
+                  type="button"
+                  className="wb-title-chip"
+                  style={{ flexDirection: "column", alignItems: "stretch", gap: "0.25rem" }}
+                  data-active={active ? "true" : "false"}
+                  onClick={() => handleChooseTitleOption(opt.title)}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: "0.5rem",
+                    }}
+                  >
+                    <span style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
+                      <span className="wb-pill wb-pill-forest">{opt.angle}</span>
+                      <span>{opt.title}</span>
+                    </span>
+                    <span className="wb-hint">{opt.title.length}字</span>
+                  </div>
+                  {opt.hookMatch ? (
+                    <span className="wb-hint" style={{ fontWeight: 400 }}>
+                      勾子承接：{opt.hookMatch}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Stage 3: Expanded Copy Online Editor + Own Shot Preview */}
+        <div>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              marginBlockEnd: "0.55rem",
+              paddingInline: "0.2rem",
+              flexWrap: "wrap",
+              gap: "0.5rem",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+              <span className="wb-qa-badge">3</span>
+              <strong style={{ fontSize: "0.94rem" }}>
+                扩展完整小红书文案 · 在线精修与实拍配图预览
+              </strong>
+            </div>
+            <button
+              type="button"
+              className="wb-btn wb-btn-ghost wb-btn-sm"
+              onClick={onOpenPhotoStudio}
+            >
+              <Wand2 size={13} />
+              去「帖子配图」上传/调整我的实拍图
+            </button>
+          </div>
+
+          <PostEditor
+            value={post}
+            onChange={setPost}
+            previewImage={previewCover}
+            photos={photos}
+            onSelectPreviewImage={onSelectCoverUrl}
+            onSaveDraft={handleSaveToDrafts}
+            saving={savingDraft}
+            onMissingApiKey={onMissingApiKey}
+            onNotify={onNotify}
+          />
+        </div>
       </section>
     </div>
   );

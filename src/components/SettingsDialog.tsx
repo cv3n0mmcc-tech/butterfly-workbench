@@ -22,24 +22,46 @@ const GEMINI_MODEL_PRESETS = [
   { id: "gemini-3.5-flash-lite", label: "gemini-3.5-flash-lite（轻量低成本批量处理）" },
 ];
 
+const GEMINI_IMAGE_MODEL_PRESETS = [
+  {
+    id: "gemini-nano-banana-2.1",
+    label: "gemini-nano-banana-2.1（默认推荐 · 高效实拍修图与多轮调整）",
+  },
+  {
+    id: "gemini-nano-banana-3",
+    label: "gemini-nano-banana-3（Nano Banana 3 · 付费层高精度修图）",
+  },
+  {
+    id: "gemini-3-pro-image",
+    label: "gemini-3-pro-image（Nano Banana Pro · 复杂构图与高保真文字）",
+  },
+  {
+    id: "gemini-3.1-flash-lite-image",
+    label: "gemini-3.1-flash-lite-image（极速轻量调图）",
+  },
+];
+
 const OPENAI_PROVIDER_PRESETS = [
   {
     label: "OpenAI 官方",
     baseUrl: "https://api.openai.com/v1",
     visionModel: "gpt-4o",
     textModel: "gpt-4o",
+    imageModel: "gpt-image-1",
   },
   {
     label: "通义千问 (DashScope)",
     baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
     visionModel: "qwen-vl-max",
     textModel: "qwen-max",
+    imageModel: "gpt-image-1",
   },
   {
     label: "DeepSeek (纯文本 + 需配视觉模型)",
     baseUrl: "https://api.deepseek.com/v1",
     visionModel: "deepseek-chat",
     textModel: "deepseek-chat",
+    imageModel: "gpt-image-1",
   },
 ];
 
@@ -56,12 +78,14 @@ export function SettingsDialog({
   const [geminiApiKey, setGeminiApiKey] = useState(settings.geminiApiKeyMasked);
   const [geminiVisionModel, setGeminiVisionModel] = useState(settings.geminiVisionModel);
   const [geminiTextModel, setGeminiTextModel] = useState(settings.geminiTextModel);
+  const [geminiImageModel, setGeminiImageModel] = useState(settings.geminiImageModel);
   const [geminiBaseUrl, setGeminiBaseUrl] = useState(settings.geminiBaseUrl);
 
   const [openaiBaseUrl, setOpenaiBaseUrl] = useState(settings.openaiBaseUrl);
   const [openaiApiKey, setOpenaiApiKey] = useState(settings.openaiApiKeyMasked);
   const [openaiVisionModel, setOpenaiVisionModel] = useState(settings.openaiVisionModel);
   const [openaiTextModel, setOpenaiTextModel] = useState(settings.openaiTextModel);
+  const [openaiImageModel, setOpenaiImageModel] = useState(settings.openaiImageModel);
 
   const [dailyHotspotLimit, setDailyHotspotLimit] = useState(settings.dailyHotspotLimit);
   const [dailyScheduleTime, setDailyScheduleTime] = useState(settings.dailyScheduleTime);
@@ -80,11 +104,13 @@ export function SettingsDialog({
       setGeminiApiKey(settings.geminiApiKeyMasked);
       setGeminiVisionModel(settings.geminiVisionModel);
       setGeminiTextModel(settings.geminiTextModel);
+      setGeminiImageModel(settings.geminiImageModel);
       setGeminiBaseUrl(settings.geminiBaseUrl);
       setOpenaiBaseUrl(settings.openaiBaseUrl);
       setOpenaiApiKey(settings.openaiApiKeyMasked);
       setOpenaiVisionModel(settings.openaiVisionModel);
       setOpenaiTextModel(settings.openaiTextModel);
+      setOpenaiImageModel(settings.openaiImageModel);
       setDailyHotspotLimit(settings.dailyHotspotLimit);
       setDailyScheduleTime(settings.dailyScheduleTime);
       setTestStatus(null);
@@ -97,11 +123,13 @@ export function SettingsDialog({
     geminiApiKey,
     geminiVisionModel,
     geminiTextModel,
+    geminiImageModel,
     geminiBaseUrl,
     openaiBaseUrl,
     openaiApiKey,
     openaiVisionModel,
     openaiTextModel,
+    openaiImageModel,
     dailyHotspotLimit,
     dailyScheduleTime,
   });
@@ -140,7 +168,7 @@ export function SettingsDialog({
         body: JSON.stringify(buildPayload()),
       });
       onUpdated(updated);
-      onNotify("AI 接口与每日抓取设置已保存");
+      onNotify("AI 接口、修图模型与每日抓取设置已保存");
       onClose();
     } catch (err) {
       onNotify((err as Error).message || "保存设置失败");
@@ -154,7 +182,7 @@ export function SettingsDialog({
       open={open}
       onClose={onClose}
       title="AI 模型接口与自动化设置"
-      maxWidth="660px"
+      maxWidth="680px"
       footer={
         <>
           <button
@@ -190,7 +218,7 @@ export function SettingsDialog({
             }}
           >
             <strong>请先配置 AI API Key：</strong>
-            填写下方 Gemini API Key（默认）或任意 OpenAI 兼容接口密钥并保存后，即可启用识图写稿、热点拆解与 AI 对话。密钥仅保存在本工作台本地数据库中。
+            填写下方 Gemini API Key（默认，同时支持识图仿写、AI 调图与文案创作）或任意 OpenAI 兼容接口密钥并保存即可启用全部 AI 功能。密钥仅保存在本地数据库中。
           </div>
         ) : null}
 
@@ -216,7 +244,7 @@ export function SettingsDialog({
                 onChange={() => setAiProvider("gemini")}
               />
               <label htmlFor="provider-gemini" style={{ fontSize: "0.88rem", fontWeight: 500 }}>
-                Google Gemini（默认推荐 · 原生强识图）
+                Google Gemini（默认推荐 · 原生识图 + Nano Banana 修图）
               </label>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
@@ -229,7 +257,7 @@ export function SettingsDialog({
                 onChange={() => setAiProvider("openai_compatible")}
               />
               <label htmlFor="provider-openai" style={{ fontSize: "0.88rem", fontWeight: 500 }}>
-                OpenAI 兼容自定义 API（通义千问 / DeepSeek / GPT 等）
+                OpenAI 兼容自定义 API（GPT / 通义千问 / DeepSeek 等）
               </label>
             </div>
           </div>
@@ -278,7 +306,7 @@ export function SettingsDialog({
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.85rem" }}>
               <div className="wb-field">
                 <label htmlFor="gemini-vision-model" className="wb-label">
-                  <span>多模态识图模型（截图仿写）</span>
+                  <span>多模态识图模型（截图勾子拆解）</span>
                 </label>
                 <input
                   id="gemini-vision-model"
@@ -303,8 +331,30 @@ export function SettingsDialog({
                 />
               </div>
             </div>
+
+            <div className="wb-field">
+              <label htmlFor="gemini-image-model" className="wb-label">
+                <span>AI 帖子配图修图模型（Nano Banana 系列）</span>
+              </label>
+              <input
+                id="gemini-image-model"
+                name="geminiImageModel"
+                list="gemini-image-model-presets"
+                className="wb-input"
+                value={geminiImageModel}
+                onChange={(e) => setGeminiImageModel(e.target.value)}
+              />
+            </div>
+
             <datalist id="gemini-model-presets">
               {GEMINI_MODEL_PRESETS.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </datalist>
+            <datalist id="gemini-image-model-presets">
+              {GEMINI_IMAGE_MODEL_PRESETS.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.label}
                 </option>
@@ -343,6 +393,7 @@ export function SettingsDialog({
                     setOpenaiBaseUrl(preset.baseUrl);
                     setOpenaiVisionModel(preset.visionModel);
                     setOpenaiTextModel(preset.textModel);
+                    setOpenaiImageModel(preset.imageModel);
                   }}
                 >
                   {preset.label}
@@ -397,10 +448,10 @@ export function SettingsDialog({
               />
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.85rem" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "0.75rem" }}>
               <div className="wb-field">
                 <label htmlFor="openai-vision-model" className="wb-label">
-                  <span>多模态识图模型 ID（模块 1 截图用）</span>
+                  <span>多模态识图模型</span>
                 </label>
                 <input
                   id="openai-vision-model"
@@ -409,12 +460,12 @@ export function SettingsDialog({
                   className="wb-input"
                   value={openaiVisionModel}
                   onChange={(e) => setOpenaiVisionModel(e.target.value)}
-                  placeholder="如 gpt-4o 或 qwen-vl-max"
+                  placeholder="gpt-4o"
                 />
               </div>
               <div className="wb-field">
                 <label htmlFor="openai-text-model" className="wb-label">
-                  <span>文本生成模型 ID（热点拆解与对话）</span>
+                  <span>文本拆解与对话模型</span>
                 </label>
                 <input
                   id="openai-text-model"
@@ -423,7 +474,21 @@ export function SettingsDialog({
                   className="wb-input"
                   value={openaiTextModel}
                   onChange={(e) => setOpenaiTextModel(e.target.value)}
-                  placeholder="如 gpt-4o、qwen-max、deepseek-chat"
+                  placeholder="gpt-4o"
+                />
+              </div>
+              <div className="wb-field">
+                <label htmlFor="openai-image-model" className="wb-label">
+                  <span>修图模型（/images/edits）</span>
+                </label>
+                <input
+                  id="openai-image-model"
+                  name="openaiImageModel"
+                  type="text"
+                  className="wb-input"
+                  value={openaiImageModel}
+                  onChange={(e) => setOpenaiImageModel(e.target.value)}
+                  placeholder="gpt-image-1"
                 />
               </div>
             </div>

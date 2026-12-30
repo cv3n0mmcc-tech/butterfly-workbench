@@ -16,7 +16,6 @@ export async function POST(
     const body = (await req.json()) as {
       content: string;
       imageUrls?: string[];
-      linkedProductId?: number | null;
       linkedHotspotId?: number | null;
       currentPost?: StructuredPostDraft | null;
     };
@@ -34,22 +33,12 @@ export async function POST(
     const settings = db.getSettings();
     const config = resolveAIConfig(settings);
 
-    const linkedProductId =
-      body.linkedProductId !== undefined
-        ? body.linkedProductId
-        : session.linkedProductId;
     const linkedHotspotId =
       body.linkedHotspotId !== undefined
         ? body.linkedHotspotId
         : session.linkedHotspotId;
     const currentPost =
       body.currentPost !== undefined ? body.currentPost : session.currentPost;
-
-    const products = db.listProducts();
-    const linkedProduct =
-      (linkedProductId
-        ? products.find((p) => p.id === Number(linkedProductId))
-        : products.find((p) => p.isDefault) || products[0]) || null;
 
     const linkedHotspot = linkedHotspotId
       ? db.getHotspot(Number(linkedHotspotId))
@@ -58,7 +47,6 @@ export async function POST(
     const inlineImages = resolveImageUrlsToInline(body.imageUrls || []);
     const priorMessages = session.messages || [];
 
-    // Record user turn only after config validation succeeds so failed missing-key calls don't pollute history
     db.appendChatMessage({
       sessionId,
       role: "user",
@@ -70,10 +58,9 @@ export async function POST(
       messages: priorMessages,
       userText: body.content.trim(),
       images: inlineImages,
-      linkedProduct,
       linkedHotspot,
       currentPost,
-      persona: settings.accountPersona,
+      agent: settings.agentDefinition,
       config,
     });
 
@@ -91,7 +78,6 @@ export async function POST(
 
     const updatedSession = db.updateChatSessionMeta(sessionId, {
       title: nextTitle,
-      linkedProductId,
       linkedHotspotId,
       currentPost: aiTurn.updatedPost || currentPost,
     });

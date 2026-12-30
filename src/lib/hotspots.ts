@@ -271,11 +271,6 @@ export async function collectRawCandidates(
   return unique;
 }
 
-function getDefaultProduct(db: WorkbenchDb) {
-  const products = db.listProducts();
-  return products.find((p) => p.isDefault) || products[0] || null;
-}
-
 function getEnabledQuestionsOrThrow(db: WorkbenchDb) {
   const enabled = db.listQuestions().filter((q) => q.isEnabled);
   if (enabled.length === 0) {
@@ -342,6 +337,7 @@ export async function runHotspotFetchPipeline(opts: {
   const selections = await opts.ai.filterProductHotspotCandidates({
     candidates: candidateBatch,
     limit: neededCount,
+    agent: settings.agentDefinition,
     config,
   });
 
@@ -358,7 +354,6 @@ export async function runHotspotFetchPipeline(opts: {
           promotedProduct: "热门带货单品",
         }));
 
-  const defaultProduct = getDefaultProduct(opts.db);
   const added: HotspotItem[] = [];
 
   for (const entry of chosenEntries) {
@@ -373,8 +368,7 @@ export async function runHotspotFetchPipeline(opts: {
         promotedProduct: entry.promotedProduct,
       },
       questions,
-      defaultProduct,
-      persona: settings.accountPersona,
+      agent: settings.agentDefinition,
       config,
     });
 
@@ -422,7 +416,6 @@ export async function analyzeManualHotspot(opts: {
   const questions = getEnabledQuestionsOrThrow(opts.db);
   const settings = opts.db.getSettings();
   const config = resolveAIConfig(settings, opts.env);
-  const defaultProduct = getDefaultProduct(opts.db);
   const date = opts.targetDate || new Date().toISOString().slice(0, 10);
 
   const title =
@@ -442,8 +435,7 @@ export async function analyzeManualHotspot(opts: {
       images: opts.input.images,
     },
     questions,
-    defaultProduct,
-    persona: settings.accountPersona,
+    agent: settings.agentDefinition,
     config,
   });
 
@@ -476,7 +468,6 @@ export async function reanalyzeExistingHotspot(opts: {
   const questions = getEnabledQuestionsOrThrow(opts.db);
   const settings = opts.db.getSettings();
   const config = resolveAIConfig(settings, opts.env);
-  const defaultProduct = getDefaultProduct(opts.db);
 
   const analysis = await opts.ai.analyzeHotspotSellingLogic({
     hotspot: {
@@ -488,8 +479,7 @@ export async function reanalyzeExistingHotspot(opts: {
       promotedProduct: existing.promotedProduct,
     },
     questions,
-    defaultProduct,
-    persona: settings.accountPersona,
+    agent: settings.agentDefinition,
     config,
   });
 

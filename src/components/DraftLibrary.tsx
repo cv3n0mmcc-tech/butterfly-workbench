@@ -4,11 +4,11 @@ import React, { useEffect, useMemo, useState } from "react";
 import { FileText, Plus, Search, Trash2 } from "lucide-react";
 import { type EditablePostValue, PostEditor } from "./PostEditor";
 import { apiRequest } from "@/lib/ui-helpers";
-import type { DraftPost, DraftStatus, ProductProfile } from "@/lib/types";
+import type { DraftPost, DraftStatus, PostPhoto } from "@/lib/types";
 
 interface DraftLibraryProps {
   drafts: DraftPost[];
-  products: ProductProfile[];
+  photos: PostPhoto[];
   focusedDraftId: number | null;
   onDraftsChanged: (next: DraftPost[]) => void;
   onMissingApiKey: () => void;
@@ -30,7 +30,7 @@ const STATUS_LABELS: Record<DraftStatus, string> = {
 
 export function DraftLibrary({
   drafts,
-  products,
+  photos,
   focusedDraftId,
   onDraftsChanged,
   onMissingApiKey,
@@ -51,6 +51,7 @@ export function DraftLibrary({
     coverSuggestion: "",
   });
   const [editorStatus, setEditorStatus] = useState<DraftStatus>("draft");
+  const [editorCover, setEditorCover] = useState<string>("");
 
   useEffect(() => {
     if (focusedDraftId) {
@@ -75,8 +76,9 @@ export function DraftLibrary({
         coverSuggestion: activeDraft.coverSuggestion,
       });
       setEditorStatus(activeDraft.status);
+      setEditorCover(activeDraft.referenceImages[0] || photos[0]?.currentUrl || "");
     }
-  }, [activeDraft]);
+  }, [activeDraft, photos]);
 
   const filteredDrafts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -92,19 +94,15 @@ export function DraftLibrary({
 
   const handleNewBlankDraft = async () => {
     try {
-      const defaultProduct =
-        products.find((p) => p.isDefault) || products[0] || null;
       const created = await apiRequest<DraftPost>("/api/drafts", {
         method: "POST",
         body: JSON.stringify({
           sourceModule: "manual",
-          productId: defaultProduct?.id ?? null,
           selectedTitle: "新建蝴蝶标本种草笔记🦋",
           alternativeTitles: [],
-          body: `写下您的种草正文...\n\n🦋 标本源自正规${
-            defaultProduct?.complianceNote || "人工繁育非保护物种"
-          }`,
+          body: "写下您的种草正文...\n\n🦋 标本源自正规人工繁育农场，非国家重点保护野生动物，安心欣赏自然之美。",
           tags: ["蝴蝶标本", "家居美学"],
+          referenceImages: photos[0] ? [photos[0].currentUrl] : [],
           status: "draft",
         }),
       });
@@ -120,6 +118,12 @@ export function DraftLibrary({
     if (!activeDraft) return;
     setSaving(true);
     try {
+      const nextImages = editorCover
+        ? [
+            editorCover,
+            ...activeDraft.referenceImages.filter((u) => u !== editorCover),
+          ]
+        : activeDraft.referenceImages;
       const updated = await apiRequest<DraftPost>(
         `/api/drafts/${activeDraft.id}`,
         {
@@ -130,6 +134,7 @@ export function DraftLibrary({
             body: editorValue.body,
             tags: editorValue.tags,
             coverSuggestion: editorValue.coverSuggestion || "",
+            referenceImages: nextImages,
             status: editorStatus,
           }),
         }
@@ -177,10 +182,6 @@ export function DraftLibrary({
       onNotify((err as Error).message || "删除草稿失败");
     }
   };
-
-  const linkedProduct = activeDraft?.productId
-    ? products.find((p) => p.id === activeDraft.productId)
-    : products.find((p) => p.isDefault) || products[0];
 
   return (
     <div className="wb-split-studio">
@@ -368,9 +369,9 @@ export function DraftLibrary({
             <PostEditor
               value={editorValue}
               onChange={setEditorValue}
-              productId={activeDraft.productId}
-              complianceNote={linkedProduct?.complianceNote}
-              previewImage={activeDraft.referenceImages[0]}
+              previewImage={editorCover}
+              photos={photos}
+              onSelectPreviewImage={setEditorCover}
               referenceAnalysis={activeDraft.referenceAnalysis}
               onSaveDraft={handleSaveCurrent}
               saveLabel="保存草稿修改"

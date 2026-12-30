@@ -107,7 +107,10 @@ describe("Cross-industry hotspot collector & anti-entertainment filter", () => {
 
     const mockAI: AIEngine = {
       testConnection: vi.fn(),
+      analyzeScreenshotAndImitateTitles: vi.fn(),
+      expandCopyFromTitle: vi.fn(),
       generateFromScreenshots: vi.fn(),
+      editPostImage: vi.fn(),
       rewriteDraft: vi.fn(),
       filterProductHotspotCandidates: vi.fn().mockResolvedValue([
         {
@@ -194,7 +197,10 @@ describe("Cross-industry hotspot collector & anti-entertainment filter", () => {
 
     const mockAI: AIEngine = {
       testConnection: vi.fn(),
+      analyzeScreenshotAndImitateTitles: vi.fn(),
+      expandCopyFromTitle: vi.fn(),
       generateFromScreenshots: vi.fn(),
+      editPostImage: vi.fn(),
       rewriteDraft: vi.fn(),
       filterProductHotspotCandidates: vi.fn(),
       analyzeHotspotSellingLogic: vi

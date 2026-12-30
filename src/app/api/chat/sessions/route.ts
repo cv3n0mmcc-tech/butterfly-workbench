@@ -15,7 +15,6 @@ export async function POST(req: Request) {
   try {
     const body = ((await req.json().catch(() => ({}))) || {}) as {
       title?: string;
-      linkedProductId?: number | null;
       linkedHotspotId?: number | null;
       currentPost?: StructuredPostDraft | null;
     };

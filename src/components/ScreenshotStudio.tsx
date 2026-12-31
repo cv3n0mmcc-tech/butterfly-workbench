@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
-  ImagePlus,
   RotateCcw,
   Sparkles,
   UploadCloud,
@@ -40,7 +39,7 @@ interface ScreenshotStudioProps {
 
 type StudioStep = 1 | 2 | 3;
 
-const SCREENSHOT_CACHE_KEY = "butterfly-wb:screenshot-studio:v1";
+const SCREENSHOT_CACHE_KEY = "butterfly-wb:screenshot-studio:v2";
 
 interface CachedScreenshotWorkspace {
   step: StudioStep;
@@ -69,47 +68,20 @@ const TITLE_TWEAK_CHIPS = [
   "精简到15字以内",
 ];
 
-const SAMPLE_HOOK: ScreenshotHookBreakdown = {
-  extractedTitle: "把一片热带雨林装进书桌，阳光照进来时它真的在发光",
-  imageHook: "暖阳侧逆光特写 + 胡桃木边框 + 钴蓝色蝶翼金属反光焦点",
-  titleHook: "用「装进书桌」与「在发光」制造审美好奇缺口",
-  synergyLogic:
-    "封面用克制干净的光影反差吸引审美人群停留，标题不直接卖货，而是点破「会随光发光」的反常识细节——图给视觉冲击，标题给好奇理由，促使用户忍不住点进来看。",
-  reusableFormula: "高质感局部光影焦点（图）+ 反常识或情绪好奇缺口（标题）",
+const EMPTY_HOOK: ScreenshotHookBreakdown = {
+  extractedTitle: "",
+  imageHook: "",
+  titleHook: "",
+  synergyLogic: "",
+  reusableFormula: "",
 };
 
-const SAMPLE_TITLES: ImitatedTitleOption[] = [
-  {
-    title: "把一整片雨林的晨光，装进书桌一角🦋",
-    angle: "光影氛围",
-    hookMatch: "呼应窗边侧逆光实拍，营造安静的桌面治愈感",
-  },
-  {
-    title: "没有一滴蓝色颜料？阳光落下来它在发光✨",
-    angle: "博物奇观",
-    hookMatch: "用物理结构色信息差制造强烈点击悬念",
-  },
-  {
-    title: "花两百多买一幅“会变色”的标本？被问爆了",
-    angle: "悬念反差",
-    hookMatch: "价格与“会变色”双重反差拉高点击好奇",
-  },
-  {
-    title: "送礼不想再撞款鲜花？这只蓝闪蝶太绝了",
-    angle: "礼赠痛点",
-    hookMatch: "直击送礼撞款焦虑，承接拆盒与黄铜铭牌特写",
-  },
-];
-
-const SAMPLE_REFERENCE_ANALYSIS =
-  "图文配合点击逻辑：封面用光影反差抓眼 + 标题制造「随光发光」好奇缺口，引流点击进帖。";
-
-const SAMPLE_POST: EditablePostValue = {
-  title: SAMPLE_TITLES[0].title,
-  altTitles: SAMPLE_TITLES.slice(1).map((t) => t.title),
-  body: "周末整理书桌，把新装裱好的大蓝闪蝶胡桃木框摆在了窗边。\n\n百叶窗的光落下来那一刻，原本深邃的翅面突然泛起一层金属钴蓝色的微光——它不是印出来的颜料，而是亿万年演化出的天然物理结构色，稍微侧一点头，整片蓝色就像海面一样流动起来✨\n\n北美黑胡桃木深框做了防尘防紫外线玻璃密封，下方镶着拉丁学名黄铜铭牌。不管是摆在自己阅读角欣赏，还是当生日纪念日礼物送给重要的人，都是一份不会凋谢的自然心意。\n\n🦋 温馨说明：标本源自正规人工繁育农场，非国家保护野生动物，安心收藏自然造物之美。",
-  tags: ["蝴蝶标本", "大蓝闪蝶", "书房软装", "小众高级感礼物", "桌面改造"],
-  coverSuggestion: "清晨自然侧逆光45°拍摄胡桃木框与尤加利叶同框，突出蝶翼金属折射",
+const EMPTY_POST: EditablePostValue = {
+  title: "",
+  altTitles: [],
+  body: "",
+  tags: ["蝴蝶标本"],
+  coverSuggestion: "",
 };
 
 export function ScreenshotStudio({
@@ -132,9 +104,7 @@ export function ScreenshotStudio({
   const hydratedRef = useRef(false);
 
   const [step, setStep] = useState<StudioStep>(1);
-  const [imageUrls, setImageUrls] = useState<string[]>([
-    "/images/sample-xhs-card.jpg",
-  ]);
+  const [imageUrls, setImageUrls] = useState<string[]>([]);
   const [originalTitle, setOriginalTitle] = useState("");
   const [directionNote, setDirectionNote] = useState("");
 
@@ -147,15 +117,12 @@ export function ScreenshotStudio({
   const [savingDraft, setSavingDraft] = useState(false);
 
   const [hookBreakdown, setHookBreakdown] =
-    useState<ScreenshotHookBreakdown>(SAMPLE_HOOK);
-  const [referenceAnalysis, setReferenceAnalysis] = useState(
-    SAMPLE_REFERENCE_ANALYSIS
-  );
-  const [titleOptions, setTitleOptions] =
-    useState<ImitatedTitleOption[]>(SAMPLE_TITLES);
+    useState<ScreenshotHookBreakdown>(EMPTY_HOOK);
+  const [referenceAnalysis, setReferenceAnalysis] = useState("");
+  const [titleOptions, setTitleOptions] = useState<ImitatedTitleOption[]>([]);
   const [refineInstruction, setRefineInstruction] = useState("");
   const [refineRationale, setRefineRationale] = useState("");
-  const [post, setPost] = useState<EditablePostValue>(SAMPLE_POST);
+  const [post, setPost] = useState<EditablePostValue>(EMPTY_POST);
 
   // Restore cached workspace from localStorage after mount (SSR hydration-safe)
   useEffect(() => {
@@ -166,7 +133,11 @@ export function ScreenshotStudio({
       if (cached.step === 1 || cached.step === 2 || cached.step === 3) {
         setStep(cached.step);
       }
-      if (Array.isArray(cached.imageUrls)) setImageUrls(cached.imageUrls);
+      if (Array.isArray(cached.imageUrls)) {
+        setImageUrls(
+          cached.imageUrls.filter((u) => u && u !== "/images/sample-xhs-card.jpg")
+        );
+      }
       if (typeof cached.originalTitle === "string") {
         setOriginalTitle(cached.originalTitle);
       }
@@ -177,7 +148,7 @@ export function ScreenshotStudio({
       if (typeof cached.referenceAnalysis === "string") {
         setReferenceAnalysis(cached.referenceAnalysis);
       }
-      if (Array.isArray(cached.titleOptions) && cached.titleOptions.length > 0) {
+      if (Array.isArray(cached.titleOptions)) {
         setTitleOptions(cached.titleOptions);
       }
       if (typeof cached.refineInstruction === "string") {
@@ -222,16 +193,16 @@ export function ScreenshotStudio({
   const handleResetWorkspace = () => {
     clearStoredState(SCREENSHOT_CACHE_KEY);
     setStep(1);
-    setImageUrls(["/images/sample-xhs-card.jpg"]);
+    setImageUrls([]);
     setOriginalTitle("");
     setDirectionNote("");
-    setHookBreakdown(SAMPLE_HOOK);
-    setReferenceAnalysis(SAMPLE_REFERENCE_ANALYSIS);
-    setTitleOptions(SAMPLE_TITLES);
+    setHookBreakdown(EMPTY_HOOK);
+    setReferenceAnalysis("");
+    setTitleOptions([]);
     setRefineInstruction("");
     setRefineRationale("");
-    setPost(SAMPLE_POST);
-    onNotify("已重置截图仿写工作区");
+    setPost(EMPTY_POST);
+    onNotify("已清空工作区，请上传新的帖子截图");
   };
 
   const uploadFiles = useCallback(
@@ -252,13 +223,9 @@ export function ScreenshotStudio({
             body: fd,
           }
         );
-        setImageUrls((prev) => {
-          const withoutSample =
-            prev.length === 1 && prev[0] === "/images/sample-xhs-card.jpg"
-              ? []
-              : prev;
-          return [...withoutSample, ...res.files.map((x) => x.url)].slice(0, 6);
-        });
+        setImageUrls((prev) =>
+          [...prev, ...res.files.map((x) => x.url)].slice(0, 6)
+        );
         onNotify(`已上传 ${res.files.length} 张参考截图`);
       } catch (err) {
         onNotify((err as Error).message || "截图上传失败");
@@ -672,7 +639,7 @@ export function ScreenshotStudio({
                     marginBlockEnd: "0.5rem",
                   }}
                 >
-                  <span className="wb-hint">已载入 {imageUrls.length} 张</span>
+                  <span className="wb-hint">已上传 {imageUrls.length} 张</span>
                   <button
                     type="button"
                     className="wb-btn wb-btn-ghost wb-btn-sm"
@@ -701,18 +668,7 @@ export function ScreenshotStudio({
                   ))}
                 </div>
               </div>
-            ) : (
-              <div style={{ marginBlockStart: "0.85rem" }}>
-                <button
-                  type="button"
-                  className="wb-btn wb-btn-ghost wb-btn-sm"
-                  onClick={() => setImageUrls(["/images/sample-xhs-card.jpg"])}
-                >
-                  <ImagePlus size={14} />
-                  载入示范参考图
-                </button>
-              </div>
-            )}
+            ) : null}
 
             <hr className="wb-divider" />
 
@@ -813,14 +769,26 @@ export function ScreenshotStudio({
                   borderRadius: "var(--radius-sm)",
                   overflow: "hidden",
                   backgroundColor: "var(--bg-subtle)",
+                  border: imageUrls[0] ? "none" : "1px dashed var(--border-subtle)",
                   marginBlockEnd: "0.65rem",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  padding: imageUrls[0] ? 0 : "1rem",
+                  textAlign: "center",
                 }}
               >
-                <img
-                  src={imageUrls[0] || "/images/sample-xhs-card.jpg"}
-                  alt="参考原帖截图"
-                  style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-                />
+                {imageUrls[0] ? (
+                  <img
+                    src={imageUrls[0]}
+                    alt="参考原帖截图"
+                    style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                  />
+                ) : (
+                  <span className="wb-hint" style={{ fontSize: "0.78rem", lineHeight: 1.5 }}>
+                    尚未上传参考帖截图
+                  </span>
+                )}
               </div>
               {hookBreakdown.extractedTitle ? (
                 <p className="wb-hint" style={{ lineHeight: 1.5, marginBlockEnd: "0.55rem" }}>
@@ -834,7 +802,7 @@ export function ScreenshotStudio({
                 onClick={() => setStep(1)}
               >
                 <ArrowLeft size={13} />
-                更换参考截图
+                {imageUrls[0] ? "更换参考截图" : "去上传帖子截图"}
               </button>
             </div>
           </aside>
@@ -844,43 +812,53 @@ export function ScreenshotStudio({
             {/* Concise Click-Hook Logic */}
             <div className="wb-hook-summary">
               <div className="wb-section-kicker">图文配合点击勾子</div>
-              <p className="wb-hook-lead">{hookBreakdown.synergyLogic}</p>
-              {hookBreakdown.reusableFormula ? (
-                <div className="wb-formula-line">
-                  公式：{hookBreakdown.reusableFormula}
-                </div>
-              ) : null}
-              <details style={{ marginBlockStart: "0.2rem" }}>
-                <summary
-                  className="wb-hint"
-                  style={{ cursor: "pointer", userSelect: "none" }}
-                >
-                  展开画面钩子与标题钩子细分
-                </summary>
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "1fr 1fr",
-                    gap: "0.85rem",
-                    marginBlockStart: "0.6rem",
-                    fontSize: "0.82rem",
-                    color: "var(--ink-secondary)",
-                  }}
-                >
-                  <div>
-                    <div className="wb-hint" style={{ marginBlockEnd: "0.15rem" }}>
-                      画面钩子（图）
+              {hookBreakdown.synergyLogic ? (
+                <>
+                  <p className="wb-hook-lead">{hookBreakdown.synergyLogic}</p>
+                  {hookBreakdown.reusableFormula ? (
+                    <div className="wb-formula-line">
+                      公式：{hookBreakdown.reusableFormula}
                     </div>
-                    {hookBreakdown.imageHook}
-                  </div>
-                  <div>
-                    <div className="wb-hint" style={{ marginBlockEnd: "0.15rem" }}>
-                      文字钩子（标题）
-                    </div>
-                    {hookBreakdown.titleHook}
-                  </div>
-                </div>
-              </details>
+                  ) : null}
+                  {hookBreakdown.imageHook || hookBreakdown.titleHook ? (
+                    <details style={{ marginBlockStart: "0.2rem" }}>
+                      <summary
+                        className="wb-hint"
+                        style={{ cursor: "pointer", userSelect: "none" }}
+                      >
+                        展开画面钩子与标题钩子细分
+                      </summary>
+                      <div
+                        style={{
+                          display: "grid",
+                          gridTemplateColumns: "1fr 1fr",
+                          gap: "0.85rem",
+                          marginBlockStart: "0.6rem",
+                          fontSize: "0.82rem",
+                          color: "var(--ink-secondary)",
+                        }}
+                      >
+                        <div>
+                          <div className="wb-hint" style={{ marginBlockEnd: "0.15rem" }}>
+                            画面钩子（图）
+                          </div>
+                          {hookBreakdown.imageHook}
+                        </div>
+                        <div>
+                          <div className="wb-hint" style={{ marginBlockEnd: "0.15rem" }}>
+                            文字钩子（标题）
+                          </div>
+                          {hookBreakdown.titleHook}
+                        </div>
+                      </div>
+                    </details>
+                  ) : null}
+                </>
+              ) : (
+                <p className="wb-hint" style={{ lineHeight: 1.65 }}>
+                  请先在步骤 01 上传您的参考帖截图并点击「拆解点击勾子并仿写标题」，此处将展示图文配合的点击勾子逻辑。
+                </p>
+              )}
             </div>
 
             {/* Hero Main Title + AI Title Refinement Dock */}
@@ -984,34 +962,40 @@ export function ScreenshotStudio({
               <div className="wb-section-kicker" style={{ marginBlockEnd: "0.5rem" }}>
                 备选标题（点击选用，可继续让 AI 迭代）
               </div>
-              <div className="wb-title-list">
-                {titleOptions.map((opt, idx) => {
-                  const active = opt.title === post.title;
-                  return (
-                    <button
-                      key={`${idx}-${opt.title}`}
-                      type="button"
-                      className="wb-title-row"
-                      data-active={active ? "true" : "false"}
-                      onClick={() => handleChooseTitle(opt.title)}
-                    >
-                      <div>
-                        <div className="wb-title-row-main">
-                          {opt.title}
-                        </div>
-                        {opt.hookMatch ? (
-                          <div className="wb-title-row-note">
-                            {opt.angle} · {opt.hookMatch}
+              {titleOptions.length > 0 ? (
+                <div className="wb-title-list">
+                  {titleOptions.map((opt, idx) => {
+                    const active = opt.title === post.title;
+                    return (
+                      <button
+                        key={`${idx}-${opt.title}`}
+                        type="button"
+                        className="wb-title-row"
+                        data-active={active ? "true" : "false"}
+                        onClick={() => handleChooseTitle(opt.title)}
+                      >
+                        <div>
+                          <div className="wb-title-row-main">
+                            {opt.title}
                           </div>
-                        ) : null}
-                      </div>
-                      <span className="wb-hint" style={{ flexShrink: 0 }}>
-                        {opt.title.length}字
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+                          {opt.hookMatch ? (
+                            <div className="wb-title-row-note">
+                              {opt.angle} · {opt.hookMatch}
+                            </div>
+                          ) : null}
+                        </div>
+                        <span className="wb-hint" style={{ flexShrink: 0 }}>
+                          {opt.title.length}字
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="wb-hint" style={{ lineHeight: 1.65 }}>
+                  完成步骤 01 拆解后，AI 生成的仿写备选标题会显示在这里；您也可以直接在上方输入标题并让 AI 继续优化。
+                </p>
+              )}
             </div>
 
             {/* Step 2 Footer Action */}
@@ -1030,7 +1014,7 @@ export function ScreenshotStudio({
               <button
                 type="button"
                 className="wb-btn wb-btn-ghost wb-btn-sm"
-                disabled={busy}
+                disabled={busy || imageUrls.length === 0}
                 onClick={() => void handleAnalyzeHookAndTitles()}
               >
                 重新拆解原帖
@@ -1066,13 +1050,25 @@ export function ScreenshotStudio({
                   borderRadius: "var(--radius-sm)",
                   overflow: "hidden",
                   backgroundColor: "var(--bg-subtle)",
+                  border: previewCover ? "none" : "1px dashed var(--border-subtle)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  padding: previewCover ? 0 : "1rem",
+                  textAlign: "center",
                 }}
               >
-                <img
-                  src={previewCover || "/images/sample-xhs-card.jpg"}
-                  alt="当前封面预览"
-                  style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-                />
+                {previewCover ? (
+                  <img
+                    src={previewCover}
+                    alt="当前封面预览"
+                    style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                  />
+                ) : (
+                  <span className="wb-hint" style={{ fontSize: "0.78rem", lineHeight: 1.5 }}>
+                    暂未上传帖子配图
+                  </span>
+                )}
               </div>
               <button
                 type="button"

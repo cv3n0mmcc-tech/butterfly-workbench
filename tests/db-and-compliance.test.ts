@@ -23,7 +23,7 @@ afterEach(() => {
 });
 
 describe("WorkbenchDb SQLite repository & seeding", () => {
-  it("seeds default Gemini & image models, Butterfly Specimen Content Creation Agent, starter photo, a/b/c questions, and showcase hotspots", () => {
+  it("seeds default Gemini & image models, Butterfly Specimen Content Creation Agent, empty starter photo gallery, a/b/c questions, and showcase hotspots", () => {
     const db = createWorkbenchDb(makeTempDbPath());
 
     const settings = db.getSettings();
@@ -37,8 +37,7 @@ describe("WorkbenchDb SQLite repository & seeding", () => {
     expect(settings.agentDefinition.complianceGuardrails).toContain("人工繁育");
 
     const photos = db.listPhotos();
-    expect(photos.length).toBeGreaterThanOrEqual(1);
-    expect(photos[0].originalUrl).toBe("/images/sample-xhs-card.jpg");
+    expect(photos).toHaveLength(0);
 
     const questions = db.listQuestions();
     expect(questions).toHaveLength(3);

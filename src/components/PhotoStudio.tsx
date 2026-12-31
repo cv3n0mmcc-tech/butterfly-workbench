@@ -5,11 +5,11 @@ import {
   Check,
   Columns2,
   Download,
-  Image as ImageIcon,
   Plus,
   RotateCcw,
   Sparkles,
   Trash2,
+  UploadCloud,
   Wand2,
 } from "lucide-react";
 import { apiRequest, shouldSubmitOnEnter } from "@/lib/ui-helpers";
@@ -101,7 +101,8 @@ export function PhotoStudio({
     }
   }, [photos, selectedPhotoId]);
 
-  const activePhoto = photos.find((p) => p.id === selectedPhotoId) || null;
+  const activePhoto =
+    photos.find((p) => p.id === selectedPhotoId) || photos[0] || null;
   const activePhotoId = activePhoto?.id ?? null;
   const activePhotoTitle = activePhoto?.title ?? "";
   const activePhotoEditCount = activePhoto?.edits.length ?? 0;
@@ -292,6 +293,75 @@ export function PhotoStudio({
     (e) => e.resultUrl === activePhoto.currentUrl
   );
 
+  const renderHiddenFileInput = () => (
+    <input
+      ref={fileInputRef}
+      id={fileInputId}
+      type="file"
+      accept="image/png,image/jpeg,image/webp"
+      multiple
+      className="visually-hidden"
+      onChange={(e) => {
+        const files = Array.from(e.target.files || []);
+        if (files.length > 0) void uploadPhotos(files);
+        e.target.value = "";
+      }}
+    />
+  );
+
+  if (photos.length === 0) {
+    return (
+      <div className="wb-focus-shell">
+        <section className="wb-card" aria-label="上传实拍帖子配图">
+          <div style={{ marginBlockEnd: "1.1rem" }}>
+            <h3
+              style={{
+                fontFamily: "var(--font-serif)",
+                fontSize: "1.1rem",
+                fontWeight: 600,
+                marginBlockEnd: "0.25rem",
+              }}
+            >
+              上传您拍摄的帖子配图
+            </h3>
+            <p className="wb-hint">
+              拖拽、选择或直接按 <code>Ctrl+V</code> 粘贴您拍摄的蝴蝶标本照片，随后输入要求让 AI 调整光线、背景与封面氛围。
+            </p>
+          </div>
+
+          <div
+            className="wb-dropzone"
+            data-dragging={dragging ? "true" : "false"}
+            onClick={() => fileInputRef.current?.click()}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragging(false);
+              const dropped = Array.from(e.dataTransfer.files || []);
+              if (dropped.length > 0) void uploadPhotos(dropped);
+            }}
+          >
+            <UploadCloud
+              size={24}
+              style={{ color: "var(--accent-forest)", marginBlockEnd: "0.4rem" }}
+            />
+            <div style={{ fontSize: "0.9rem", fontWeight: 500 }}>
+              {uploading ? "正在上传..." : "点击上传或拖拽实拍配图"}
+            </div>
+            <div className="wb-hint" style={{ marginBlockStart: "0.2rem" }}>
+              PNG / JPG / WebP · 每次最多 8 张 · 支持 Ctrl+V 粘贴
+            </div>
+            {renderHiddenFileInput()}
+          </div>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div
       className="wb-photo-layout"
@@ -319,19 +389,7 @@ export function PhotoStudio({
           <Plus size={15} />
           {uploading ? "上传中..." : "上传实拍配图"}
         </button>
-        <input
-          ref={fileInputRef}
-          id={fileInputId}
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          multiple
-          className="visually-hidden"
-          onChange={(e) => {
-            const files = Array.from(e.target.files || []);
-            if (files.length > 0) void uploadPhotos(files);
-            e.target.value = "";
-          }}
-        />
+        {renderHiddenFileInput()}
 
         <div
           style={{
@@ -399,28 +457,7 @@ export function PhotoStudio({
 
       {/* Main Gallery Canvas + Bottom AI Prompt Dock */}
       <section aria-label="实拍配图预览与AI调图工作区">
-        {!activePhoto ? (
-          <div
-            className="wb-card"
-            style={{ textAlign: "center", paddingBlock: "4.5rem" }}
-          >
-            <ImageIcon
-              size={32}
-              style={{ color: "var(--ink-muted)", marginBlockEnd: "0.6rem" }}
-            />
-            <p className="wb-hint" style={{ marginBlockEnd: "1rem" }}>
-              上传您拍摄的蝴蝶标本配图（或直接 Ctrl+V 粘贴），输入要求让 AI 调整光线、背景与氛围
-            </p>
-            <button
-              type="button"
-              className="wb-btn wb-btn-primary"
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <Plus size={15} />
-              上传实拍配图
-            </button>
-          </div>
-        ) : (
+        {!activePhoto ? null : (
           <div className="wb-card" style={{ display: "flex", flexDirection: "column", gap: "1.15rem" }}>
             {/* Minimal Top Bar */}
             <div

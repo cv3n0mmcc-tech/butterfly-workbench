@@ -295,27 +295,35 @@ export function createWorkbenchDb(customDbPath?: string) {
       }
     }
 
-    const photoCount = (
-      sqlite.prepare(`SELECT COUNT(*) as cnt FROM post_photos`).get() as {
-        cnt: number;
-      }
-    ).cnt;
-    if (photoCount === 0) {
-      sqlite
-        .prepare(
-          `
-          INSERT INTO post_photos (title, original_url, current_url, mime_type, notes)
-          VALUES (?, ?, ?, ?, ?)
+    // Remove untouched legacy seeded sample photo so user starts with a clean upload gallery
+    sqlite
+      .prepare(
         `
-        )
-        .run(
-          "示例实拍 · 蓝闪蝶胡桃木标本框",
-          "/images/sample-xhs-card.jpg",
-          "/images/sample-xhs-card.jpg",
-          "image/jpeg",
-          "示例实拍图：可直接输入调图要求体验 AI 配图精修，或上传您自己拍摄的标本实拍图"
-        );
-    }
+        DELETE FROM post_photos
+        WHERE original_url = '/images/sample-xhs-card.jpg'
+          AND current_url = '/images/sample-xhs-card.jpg'
+          AND id NOT IN (SELECT DISTINCT photo_id FROM photo_edits)
+      `
+      )
+      .run();
+    sqlite
+      .prepare(
+        `
+        UPDATE drafts
+        SET reference_images_json = '[]'
+        WHERE reference_images_json = '["/images/sample-xhs-card.jpg"]'
+      `
+      )
+      .run();
+    sqlite
+      .prepare(
+        `
+        UPDATE hotspots
+        SET cover_image_url = ''
+        WHERE cover_image_url = '/images/sample-xhs-card.jpg'
+      `
+      )
+      .run();
 
     const questionCount = (
       sqlite.prepare(`SELECT COUNT(*) as cnt FROM analysis_questions`).get() as {
@@ -363,7 +371,7 @@ export function createWorkbenchDb(customDbPath?: string) {
         "花两百多买一块“会呼吸的石头”？放在书桌第3天，同事追着问链接",
         "视频前3秒不讲香调参数，而是关掉顶灯、打开百叶窗，拍阳光穿过琥珀晶石在木桌上投下光斑的瞬间；中段切入“下班回家推开门那一下的松弛感”与“送礼不撞款的体面”，评论区高赞都在问送男生/女生选哪款。",
         "https://www.bilibili.com/v/life/home",
-        "/images/sample-xhs-card.jpg",
+        "",
         "播放 42.6万 · 点赞 3.1万 · 收藏 1.9万",
         "反常识价格悬念开场 + 光影感官特写替代参数说教 + 锚定“小众不撞款礼赠”临门转化",
         JSON.stringify([
@@ -494,7 +502,7 @@ export function createWorkbenchDb(customDbPath?: string) {
           "周末整理书桌，把新装裱好的大蓝闪蝶胡桃木框摆在了窗边。\n\n百叶窗的光落下来那一刻，原本深邃的翅面突然泛起一层金属钴蓝色的微光，像把一小片静止的热带海洋留在了房间里✨\n\n实木深框做了防尘防紫外线处理，配了拉丁学名黄铜铭牌，不管是留给自己当阅读角的陪伴，还是作为纪念日礼物送给重要的人，都是一份不会凋谢的心意。\n\n🦋 标本源自正规人工繁育农场，非国家保护野生动物，安心欣赏自然造物之美。",
           JSON.stringify(["蝴蝶标本", "大蓝闪蝶", "书房软装", "小众生日礼物", "家居美学"]),
           "清晨自然侧光45°斜拍胡桃木框与尤加利叶同框画面",
-          JSON.stringify(["/images/sample-xhs-card.jpg"]),
+          JSON.stringify([]),
           "示范草稿：融合家居光影氛围开场 + 结构色稀缺感描写 + 礼赠长久陪伴价值收尾。",
           "ready"
         );

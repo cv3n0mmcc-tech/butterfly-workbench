@@ -92,7 +92,9 @@ describe("Cross-industry hotspot collector & anti-entertainment filter", () => {
     const db = makeTempDb();
     // Use a fresh future date with 0 existing hotspots and limit = 2
     db.updateSettings({ dailyHotspotLimit: 2 });
-    const targetDate = "2026-12-30";
+    const targetDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
 
     const mockFetch = vi.fn().mockResolvedValue(
       new Response(

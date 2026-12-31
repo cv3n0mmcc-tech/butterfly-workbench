@@ -323,10 +323,23 @@ export function PostEditor({
 
           <div className="wb-phone-preview">
             <div className="wb-phone-cover">
-              <img
-                src={previewImage || "/images/sample-xhs-card.jpg"}
-                alt="小红书封面预览"
-              />
+              {previewImage ? (
+                <img src={previewImage} alt="小红书封面预览" />
+              ) : (
+                <div
+                  style={{
+                    width: "100%",
+                    height: "100%",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    color: "var(--ink-muted)",
+                    fontSize: "0.82rem",
+                  }}
+                >
+                  暂未上传帖子配图
+                </div>
+              )}
             </div>
             <div className="wb-phone-body">
               <div className="wb-phone-title">

@@ -15,6 +15,7 @@ export async function GET() {
     const questions = db.listQuestions();
     const hotspots = db.listHotspots();
     const drafts = db.listDrafts();
+    const finishedPosts = db.listFinishedPosts();
     const chatSessions = db.listChatSessions();
     const todayAutoCount = db.countHotspotsForDate(today);
 
@@ -27,6 +28,7 @@ export async function GET() {
         questions,
         hotspots,
         drafts,
+        finishedPosts,
         chatSessions,
       },
     });

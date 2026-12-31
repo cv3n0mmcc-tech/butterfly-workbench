@@ -10,6 +10,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { type ComposeFinishedPostSeed } from "./ComposeFinishedPostDialog";
 import { type EditablePostValue, PostEditor } from "./PostEditor";
 import { apiRequest, shouldSubmitOnEnter } from "@/lib/ui-helpers";
 import type {
@@ -33,6 +34,7 @@ interface InspirationChatProps {
   onClearPreselectedHotspot: () => void;
   onSessionsChanged: (next: ChatSession[]) => void;
   onDraftSaved: (draft: DraftPost) => void;
+  onComposeFinishedPost: (seed: ComposeFinishedPostSeed) => void;
   onMissingApiKey: () => void;
   onNotify: (msg: string) => void;
 }
@@ -64,6 +66,7 @@ export function InspirationChat({
   onClearPreselectedHotspot,
   onSessionsChanged,
   onDraftSaved,
+  onComposeFinishedPost,
   onMissingApiKey,
   onNotify,
 }: InspirationChatProps) {
@@ -621,6 +624,19 @@ export function InspirationChat({
           photos={photos}
           onSelectPreviewImage={onSelectCoverUrl}
           onSaveDraft={handleSaveToDraftLibrary}
+          onComposeFinishedPost={() =>
+            onComposeFinishedPost({
+              sourceModule: "chat",
+              title: canvasPost.title,
+              body: canvasPost.body,
+              tags: canvasPost.tags,
+              preselectedUrls: activeCoverUrl
+                ? [activeCoverUrl]
+                : photos[0]
+                ? [photos[0].currentUrl]
+                : [],
+            })
+          }
           saving={savingDraft}
           onMissingApiKey={onMissingApiKey}
           onNotify={onNotify}

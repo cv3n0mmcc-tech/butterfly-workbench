@@ -242,6 +242,60 @@ describe("WorkbenchDb SQLite repository & seeding", () => {
 
     db.close();
   });
+
+  it("assembles, queries, updates, reorders images, and deletes finished Xiaohongshu posts cleanly", () => {
+    const db = createWorkbenchDb(makeTempDbPath());
+
+    expect(db.listFinishedPosts()).toHaveLength(0);
+
+    const created = db.createFinishedPost({
+      sourceModule: "screenshot",
+      title: "把清晨百叶窗下的蓝闪蝶，装进书桌一角🦋",
+      body: "阳光打在黑胡桃木框和蓝闪蝶翅膀上的那一刻，真的像把一小片海洋留在了房间里。\n\n🦋 标本源自正规人工繁育农场，非国家保护野生动物。",
+      tags: ["蝴蝶标本", "书房软装", "家居美学"],
+      images: [
+        {
+          url: "/api/uploads/photo_edited_1.png",
+          photoId: 1,
+          label: "暖阳胡桃木书桌封面",
+          isEdited: true,
+        },
+        {
+          url: "/api/uploads/photo_raw_2.jpg",
+          photoId: 2,
+          label: "蝶翼细节近景",
+          isEdited: false,
+        },
+      ],
+      publishStatus: "ready",
+    });
+
+    expect(created.id).toBeGreaterThan(0);
+    expect(created.images).toHaveLength(2);
+    expect(created.images[0].isEdited).toBe(true);
+    expect(created.publishStatus).toBe("ready");
+
+    // Search & status filtering
+    expect(db.listFinishedPosts({ search: "蓝闪蝶" })).toHaveLength(1);
+    expect(db.listFinishedPosts({ publishStatus: "published" })).toHaveLength(0);
+
+    // Update status, tags, and reorder cover image
+    const updated = db.updateFinishedPost(created.id, {
+      publishStatus: "published",
+      images: [created.images[1], created.images[0]],
+      tags: ["蝴蝶标本", "小众送礼"],
+    });
+    expect(updated.publishStatus).toBe("published");
+    expect(updated.images[0].url).toBe("/api/uploads/photo_raw_2.jpg");
+    expect(updated.tags).toEqual(["蝴蝶标本", "小众送礼"]);
+    expect(db.listFinishedPosts({ publishStatus: "published" })).toHaveLength(1);
+
+    db.deleteFinishedPost(created.id);
+    expect(db.getFinishedPost(created.id)).toBeNull();
+    expect(db.listFinishedPosts()).toHaveLength(0);
+
+    db.close();
+  });
 });
 
 describe("Compliance & sensitive word scanner", () => {

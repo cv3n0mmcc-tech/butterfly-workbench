@@ -157,6 +157,37 @@ export interface DraftPost {
   updatedAt: string;
 }
 
+export type FinishedPostSource =
+  | "screenshot"
+  | "photos"
+  | "hotspot"
+  | "chat"
+  | "draft"
+  | "manual";
+
+export type FinishedPostStatus = "ready" | "published";
+
+export interface FinishedPostImage {
+  url: string;
+  photoId: number | null;
+  label: string;
+  isEdited: boolean;
+}
+
+export interface FinishedPost {
+  id: number;
+  sourceModule: FinishedPostSource;
+  sourceDraftId: number | null;
+  title: string;
+  body: string;
+  tags: string[];
+  images: FinishedPostImage[];
+  publishStatus: FinishedPostStatus;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface StructuredPostDraft {
   title: string;
   altTitles: string[];

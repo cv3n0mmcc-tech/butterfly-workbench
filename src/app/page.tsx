@@ -18,6 +18,7 @@ export default function HomePage() {
     questions: db.listQuestions(),
     hotspots: db.listHotspots(),
     drafts: db.listDrafts(),
+    finishedPosts: db.listFinishedPosts(),
     chatSessions: db.listChatSessions(),
   };
 

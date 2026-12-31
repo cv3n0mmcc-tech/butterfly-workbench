@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Copy,
   Edit3,
+  Layers,
   Plus,
   Save,
   ShieldCheck,
@@ -45,6 +46,7 @@ interface PostEditorProps {
   onSelectPreviewImage?: (url: string) => void;
   referenceAnalysis?: string;
   onSaveDraft?: () => Promise<void> | void;
+  onComposeFinishedPost?: () => void;
   saveLabel?: string;
   saving?: boolean;
   onMissingApiKey: () => void;
@@ -64,6 +66,7 @@ export function PostEditor({
   onSelectPreviewImage,
   referenceAnalysis,
   onSaveDraft,
+  onComposeFinishedPost,
   saveLabel = "存入草稿库",
   saving = false,
   onMissingApiKey,
@@ -690,6 +693,7 @@ export function PostEditor({
           alignItems: "center",
           justifyContent: "flex-end",
           gap: "0.55rem",
+          flexWrap: "wrap",
           paddingBlockStart: "0.85rem",
           borderBlockStart: "1px solid var(--border-hairline)",
         }}
@@ -701,12 +705,22 @@ export function PostEditor({
         {onSaveDraft ? (
           <button
             type="button"
-            className="wb-btn wb-btn-primary"
+            className={`wb-btn ${onComposeFinishedPost ? "" : "wb-btn-primary"}`}
             disabled={saving}
             onClick={onSaveDraft}
           >
             <Save size={14} />
             {saving ? "保存中..." : saveLabel}
+          </button>
+        ) : null}
+        {onComposeFinishedPost ? (
+          <button
+            type="button"
+            className="wb-btn wb-btn-primary"
+            onClick={onComposeFinishedPost}
+          >
+            <Layers size={14} />
+            合成成品文案
           </button>
         ) : null}
       </div>

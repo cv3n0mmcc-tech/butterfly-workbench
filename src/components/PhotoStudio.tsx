@@ -5,6 +5,7 @@ import {
   Check,
   Columns2,
   Download,
+  Layers,
   Plus,
   RotateCcw,
   Sparkles,
@@ -26,6 +27,7 @@ interface PhotoStudioProps {
   activeCoverUrl?: string;
   onPhotosChanged: (next: PostPhoto[]) => void;
   onUseAsCover: (url: string) => void;
+  onComposeWithPhoto: (photo: PostPhoto) => void;
   onMissingApiKey: () => void;
   onNotify: (msg: string) => void;
 }
@@ -64,6 +66,7 @@ export function PhotoStudio({
   activeCoverUrl,
   onPhotosChanged,
   onUseAsCover,
+  onComposeWithPhoto,
   onMissingApiKey,
   onNotify,
 }: PhotoStudioProps) {
@@ -550,6 +553,16 @@ export function PhotoStudio({
                 >
                   <Check size={13} />
                   设为封面
+                </button>
+
+                <button
+                  type="button"
+                  id="btn-photo-compose-finished"
+                  className="wb-btn wb-btn-primary wb-btn-sm"
+                  onClick={() => onComposeWithPhoto(activePhoto)}
+                >
+                  <Layers size={13} />
+                  合成成品文案
                 </button>
               </div>
             </div>

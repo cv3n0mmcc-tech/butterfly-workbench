@@ -1156,11 +1156,436 @@
     gap: 0.45rem;
   }
 
+  /* ---- Finished Xiaohongshu Posts Gallery & Multi-Image Carousel ---- */
+  .wb-finished-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.85rem 1.2rem;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sheet);
+  }
+
+  .wb-finished-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
+    gap: 1.25rem;
+    align-items: stretch;
+  }
+
+  .wb-finished-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sheet);
+    overflow: hidden;
+    transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+  }
+
+  .wb-finished-card:hover {
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-elevated);
+    transform: translateY(-2px);
+  }
+
+  .wb-finished-card-cover-wrap {
+    position: relative;
+    aspect-ratio: 3 / 4;
+    background-color: var(--bg-subtle);
+    overflow: hidden;
+    cursor: pointer;
+    border: none;
+    padding: 0;
+    width: 100%;
+    display: block;
+    text-align: left;
+  }
+
+  .wb-finished-card-cover-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 280ms ease;
+  }
+
+  .wb-finished-card:hover .wb-finished-card-cover-wrap img {
+    transform: scale(1.02);
+  }
+
+  .wb-finished-card-badges {
+    position: absolute;
+    inset-inline: 0.6rem;
+    top: 0.6rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem;
+    pointer-events: none;
+  }
+
+  .wb-finished-card-body {
+    padding: 0.95rem 1.05rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    flex: 1;
+  }
+
+  .wb-finished-card-title {
+    border: none;
+    background: transparent;
+    padding: 0;
+    text-align: start;
+    cursor: pointer;
+    font-family: var(--font-serif);
+    font-size: 0.97rem;
+    font-weight: 600;
+    line-height: 1.45;
+    color: var(--ink-primary);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .wb-finished-card-title:hover {
+    color: var(--accent-forest);
+  }
+
+  .wb-finished-card-excerpt {
+    font-size: 0.8rem;
+    color: var(--ink-secondary);
+    line-height: 1.55;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .wb-finished-card-footer {
+    margin-block-start: auto;
+    padding-block-start: 0.6rem;
+    border-block-start: 1px solid var(--border-hairline);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+  }
+
+  .wb-finished-detail-grid {
+    display: grid;
+    grid-template-columns: minmax(300px, 400px) minmax(0, 1fr);
+    gap: 1.75rem;
+    align-items: start;
+  }
+
+  /* ---- Accessible Multi-Image Carousel ---- */
+  .wb-carousel {
+    width: 100%;
+  }
+
+  .wb-carousel-stage {
+    position: relative;
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    background-color: var(--bg-subtle);
+    border: 1px solid var(--border-hairline);
+  }
+
+  .wb-carousel-empty {
+    aspect-ratio: 3 / 4;
+    border-radius: var(--radius-md);
+    border: 1px dashed var(--border-strong);
+    background-color: var(--bg-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.25rem;
+  }
+
+  .wb-carousel-track {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    touch-action: manipulation;
+    scrollbar-width: none;
+  }
+
+  .wb-carousel-track::-webkit-scrollbar {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .wb-carousel-track {
+      scroll-behavior: smooth;
+    }
+  }
+
+  .wb-carousel-slide {
+    flex: 0 0 100%;
+    scroll-snap-align: center;
+    aspect-ratio: 3 / 4;
+    background-color: var(--bg-subtle);
+  }
+
+  .wb-carousel-slide img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .wb-carousel-controls {
+    position: absolute;
+    inset-inline: 0.55rem;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    justify-content: space-between;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .wb-carousel-nav-btn {
+    pointer-events: auto;
+    touch-action: manipulation;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background-color: rgba(24, 24, 22, 0.62);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 140ms ease, opacity 140ms ease;
+  }
+
+  .wb-carousel-nav-btn:hover:not(:disabled) {
+    background-color: rgba(24, 24, 22, 0.85);
+  }
+
+  .wb-carousel-nav-btn:disabled {
+    opacity: 0.25;
+    cursor: not-allowed;
+  }
+
+  .wb-carousel-overlay-top {
+    position: absolute;
+    inset-inline: 0.65rem;
+    top: 0.65rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .wb-carousel-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.16rem 0.52rem;
+    border-radius: var(--radius-pill);
+    background-color: rgba(24, 24, 22, 0.66);
+    color: #ffffff;
+    font-size: 0.72rem;
+    font-weight: 500;
+  }
+
+  .wb-carousel-badge-ai {
+    background-color: rgba(36, 80, 66, 0.88);
+  }
+
+  .wb-carousel-markers {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+  }
+
+  .wb-carousel-dot {
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border-radius: var(--radius-pill);
+    border: 8px solid transparent;
+    background-clip: padding-box;
+    background-color: var(--border-strong);
+    cursor: pointer;
+    transition: width 160ms ease, background-color 160ms ease;
+    box-sizing: content-box;
+  }
+
+  .wb-carousel-dot[aria-current="true"] {
+    width: 20px;
+    background-color: var(--accent-forest);
+  }
+
+  /* ---- Choice Cards for Selecting Adjusted Photos (Zero Layout Shift) ---- */
+  .wb-photo-choice-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: 0.65rem;
+    max-height: 248px;
+    overflow-y: auto;
+    padding: 0.15rem;
+  }
+
+  .wb-photo-choice-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    border: 2px solid transparent;
+    background-color: var(--bg-subtle);
+    cursor: pointer;
+    box-shadow: inset 0 0 0 1px var(--border-hairline);
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+  }
+
+  .wb-photo-choice-card:has(> :checked) {
+    border-color: var(--accent-forest);
+    box-shadow: 0 0 0 2px var(--accent-forest-soft);
+  }
+
+  .wb-photo-choice-card:has(> :focus-visible) {
+    outline: 2px solid var(--accent-forest);
+    outline-offset: 2px;
+  }
+
+  .wb-photo-choice-card img {
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    object-fit: cover;
+    display: block;
+  }
+
+  .wb-photo-choice-check {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    min-width: 22px;
+    height: 22px;
+    padding-inline: 5px;
+    border-radius: var(--radius-pill);
+    background-color: rgba(24, 24, 22, 0.55);
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 0.68rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .wb-photo-choice-card:has(> :checked) .wb-photo-choice-check {
+    background-color: var(--accent-forest);
+    color: #ffffff;
+  }
+
+  .wb-photo-choice-edited {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    padding: 0.1rem 0.38rem;
+    border-radius: var(--radius-pill);
+    background-color: rgba(36, 80, 66, 0.86);
+    color: #ffffff;
+    font-size: 0.64rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.18rem;
+  }
+
+  .wb-photo-choice-title {
+    padding: 0.32rem 0.42rem;
+    font-size: 0.72rem;
+    color: var(--ink-secondary);
+    background-color: var(--bg-surface);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .wb-selected-strip {
+    display: flex;
+    gap: 0.55rem;
+    overflow-x: auto;
+    padding-block: 0.25rem;
+  }
+
+  .wb-selected-chip {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.3rem 0.45rem 0.3rem 0.3rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-hairline);
+    background-color: var(--bg-surface);
+  }
+
+  .wb-selected-chip img {
+    width: 36px;
+    height: 46px;
+    object-fit: cover;
+    border-radius: 5px;
+    display: block;
+  }
+
+  .wb-selected-chip-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.22rem;
+  }
+
+  .wb-selected-chip-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.18rem;
+  }
+
+  .wb-icon-mini {
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
+    border: 1px solid var(--border-hairline);
+    background-color: var(--bg-subtle);
+    color: var(--ink-secondary);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .wb-icon-mini:hover:not(:disabled) {
+    background-color: var(--bg-hover);
+    color: var(--ink-primary);
+  }
+
+  .wb-icon-mini:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
   /* ---- Responsive ---- */
   @media (max-width: 1120px) {
     .wb-split-studio,
     .wb-photo-layout,
     .wb-focus-with-rail,
+    .wb-finished-detail-grid,
     .wb-hotspot-detail,
     .wb-split-chat,
     .wb-compare-grid {

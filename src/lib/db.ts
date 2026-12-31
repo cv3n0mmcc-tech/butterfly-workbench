@@ -10,6 +10,10 @@ import type {
   DraftPost,
   DraftSourceModule,
   DraftStatus,
+  FinishedPost,
+  FinishedPostImage,
+  FinishedPostSource,
+  FinishedPostStatus,
   HotspotAnswer,
   HotspotItem,
   HotspotSourceType,
@@ -161,6 +165,17 @@ export interface CreateDraftInput {
   status?: DraftStatus;
 }
 
+export interface CreateFinishedPostInput {
+  sourceModule: FinishedPostSource;
+  sourceDraftId?: number | null;
+  title: string;
+  body: string;
+  tags?: string[];
+  images?: FinishedPostImage[];
+  publishStatus?: FinishedPostStatus;
+  notes?: string;
+}
+
 export interface CreatePhotoInput {
   title: string;
   originalUrl: string;
@@ -258,6 +273,20 @@ export function createWorkbenchDb(customDbPath?: string) {
       reference_images_json TEXT NOT NULL DEFAULT '[]',
       reference_analysis TEXT NOT NULL DEFAULT '',
       status TEXT NOT NULL DEFAULT 'draft',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS finished_posts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      source_module TEXT NOT NULL DEFAULT 'manual',
+      source_draft_id INTEGER,
+      title TEXT NOT NULL,
+      body TEXT NOT NULL,
+      tags_json TEXT NOT NULL DEFAULT '[]',
+      images_json TEXT NOT NULL DEFAULT '[]',
+      publish_status TEXT NOT NULL DEFAULT 'ready',
+      notes TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
@@ -1230,6 +1259,112 @@ export function createWorkbenchDb(customDbPath?: string) {
     sqlite.prepare(`DELETE FROM drafts WHERE id = ?`).run(id);
   }
 
+  // ---- Finished Posts (Assembled Xiaohongshu Notes) ----
+
+  function mapFinishedPostRow(row: Record<string, unknown>): FinishedPost {
+    return {
+      id: Number(row.id),
+      sourceModule: String(row.source_module) as FinishedPostSource,
+      sourceDraftId:
+        row.source_draft_id === null ? null : Number(row.source_draft_id),
+      title: String(row.title),
+      body: String(row.body),
+      tags: parseJsonSafe<string[]>(String(row.tags_json), []),
+      images: parseJsonSafe<FinishedPostImage[]>(String(row.images_json), []),
+      publishStatus: String(row.publish_status) as FinishedPostStatus,
+      notes: String(row.notes || ""),
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at),
+    };
+  }
+
+  function listFinishedPosts(filter?: {
+    publishStatus?: FinishedPostStatus;
+    search?: string;
+  }): FinishedPost[] {
+    const clauses: string[] = [];
+    const params: string[] = [];
+    if (filter?.publishStatus) {
+      clauses.push(`publish_status = ?`);
+      params.push(filter.publishStatus);
+    }
+    if (filter?.search?.trim()) {
+      const p = `%${filter.search.trim()}%`;
+      clauses.push(`(title LIKE ? OR body LIKE ? OR tags_json LIKE ?)`);
+      params.push(p, p, p);
+    }
+    const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
+    const rows = sqlite
+      .prepare(
+        `SELECT * FROM finished_posts ${whereSql} ORDER BY updated_at DESC, id DESC`
+      )
+      .all(...params) as Array<Record<string, unknown>>;
+    return rows.map(mapFinishedPostRow);
+  }
+
+  function getFinishedPost(id: number): FinishedPost | null {
+    const row = sqlite
+      .prepare(`SELECT * FROM finished_posts WHERE id = ?`)
+      .get(id) as Record<string, unknown> | undefined;
+    return row ? mapFinishedPostRow(row) : null;
+  }
+
+  function createFinishedPost(input: CreateFinishedPostInput): FinishedPost {
+    const info = sqlite
+      .prepare(
+        `
+        INSERT INTO finished_posts (
+          source_module, source_draft_id, title, body, tags_json,
+          images_json, publish_status, notes
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `
+      )
+      .run(
+        input.sourceModule || "manual",
+        input.sourceDraftId ?? null,
+        input.title,
+        input.body,
+        JSON.stringify(input.tags ?? []),
+        JSON.stringify(input.images ?? []),
+        input.publishStatus ?? "ready",
+        input.notes ?? ""
+      );
+    return getFinishedPost(Number(info.lastInsertRowid))!;
+  }
+
+  function updateFinishedPost(
+    id: number,
+    patch: Partial<CreateFinishedPostInput>
+  ): FinishedPost {
+    const current = getFinishedPost(id);
+    if (!current) {
+      throw new Error(`成品文案 #${id} 不存在`);
+    }
+    sqlite
+      .prepare(
+        `
+        UPDATE finished_posts
+        SET title = ?, body = ?, tags_json = ?, images_json = ?,
+            publish_status = ?, notes = ?, updated_at = datetime('now')
+        WHERE id = ?
+      `
+      )
+      .run(
+        patch.title !== undefined ? patch.title : current.title,
+        patch.body !== undefined ? patch.body : current.body,
+        JSON.stringify(patch.tags ?? current.tags),
+        JSON.stringify(patch.images ?? current.images),
+        patch.publishStatus ?? current.publishStatus,
+        patch.notes !== undefined ? patch.notes : current.notes,
+        id
+      );
+    return getFinishedPost(id)!;
+  }
+
+  function deleteFinishedPost(id: number): void {
+    sqlite.prepare(`DELETE FROM finished_posts WHERE id = ?`).run(id);
+  }
+
   // ---- Chat Sessions ----
 
   function mapSessionRow(row: Record<string, unknown>): ChatSession {
@@ -1412,6 +1547,11 @@ export function createWorkbenchDb(customDbPath?: string) {
     createDraft,
     updateDraft,
     deleteDraft,
+    listFinishedPosts,
+    getFinishedPost,
+    createFinishedPost,
+    updateFinishedPost,
+    deleteFinishedPost,
     listChatSessions,
     getChatSession,
     createChatSession,

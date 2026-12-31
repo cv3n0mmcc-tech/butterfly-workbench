@@ -7,6 +7,7 @@ import {
   Copy,
   Edit3,
   ExternalLink,
+  Layers,
   ListChecks,
   MessageSquarePlus,
   Minus,
@@ -17,6 +18,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
+import { type ComposeFinishedPostSeed } from "./ComposeFinishedPostDialog";
 import {
   apiRequest,
   formatXiaohongshuClipboard,
@@ -41,6 +43,7 @@ interface HotspotDigestProps {
   onHotspotsChanged: (next: HotspotItem[]) => void;
   onSendToEditor: (draft: DraftPost) => void;
   onSendToChat: (hotspot: HotspotItem) => void;
+  onComposeFinishedPost: (seed: ComposeFinishedPostSeed) => void;
   onMissingApiKey: () => void;
   onNotify: (msg: string) => void;
 }
@@ -58,6 +61,7 @@ export function HotspotDigest({
   onHotspotsChanged,
   onSendToEditor,
   onSendToChat,
+  onComposeFinishedPost,
   onMissingApiKey,
   onNotify,
 }: HotspotDigestProps) {
@@ -620,7 +624,7 @@ export function HotspotDigest({
                         </button>
                         <button
                           type="button"
-                          className="wb-btn wb-btn-primary wb-btn-sm"
+                          className="wb-btn wb-btn-sm"
                           disabled={sendingDraftId === item.id}
                           onClick={() => void handleCreateDraftAndEdit(item)}
                         >
@@ -628,6 +632,23 @@ export function HotspotDigest({
                           {sendingDraftId === item.id
                             ? "转入中..."
                             : "送入编辑器精修"}
+                        </button>
+                        <button
+                          type="button"
+                          className="wb-btn wb-btn-primary wb-btn-sm"
+                          onClick={() =>
+                            onComposeFinishedPost({
+                              sourceModule: "hotspot",
+                              title:
+                                item.recommendedCopy.titles[0] ||
+                                `借鉴${item.industryTag}种草笔记`,
+                              body: item.recommendedCopy.body,
+                              tags: item.recommendedCopy.tags || ["蝴蝶标本"],
+                            })
+                          }
+                        >
+                          <Layers size={13} />
+                          合成成品文案
                         </button>
                       </div>
                     </div>

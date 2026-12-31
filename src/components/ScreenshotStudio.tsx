@@ -10,6 +10,7 @@ import {
   Wand2,
   X,
 } from "lucide-react";
+import { type ComposeFinishedPostSeed } from "./ComposeFinishedPostDialog";
 import { type EditablePostValue, PostEditor } from "./PostEditor";
 import {
   apiRequest,
@@ -33,6 +34,7 @@ interface ScreenshotStudioProps {
   onSelectCoverUrl: (url: string) => void;
   onOpenPhotoStudio: () => void;
   onDraftSaved: (draft: DraftPost) => void;
+  onComposeFinishedPost: (seed: ComposeFinishedPostSeed) => void;
   onMissingApiKey: () => void;
   onNotify: (msg: string) => void;
 }
@@ -92,6 +94,7 @@ export function ScreenshotStudio({
   onSelectCoverUrl,
   onOpenPhotoStudio,
   onDraftSaved,
+  onComposeFinishedPost,
   onMissingApiKey,
   onNotify,
 }: ScreenshotStudioProps) {
@@ -1102,6 +1105,19 @@ export function ScreenshotStudio({
               photos={photos}
               onSelectPreviewImage={onSelectCoverUrl}
               onSaveDraft={handleSaveToDrafts}
+              onComposeFinishedPost={() =>
+                onComposeFinishedPost({
+                  sourceModule: "screenshot",
+                  title: post.title,
+                  body: post.body,
+                  tags: post.tags,
+                  preselectedUrls: activeCoverUrl
+                    ? [activeCoverUrl]
+                    : photos[0]
+                    ? [photos[0].currentUrl]
+                    : [],
+                })
+              }
               saving={savingDraft}
               onMissingApiKey={onMissingApiKey}
               onNotify={onNotify}

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { FileText, Plus, Search, Trash2 } from "lucide-react";
+import { type ComposeFinishedPostSeed } from "./ComposeFinishedPostDialog";
 import { type EditablePostValue, PostEditor } from "./PostEditor";
 import { apiRequest } from "@/lib/ui-helpers";
 import type { DraftPost, DraftStatus, PostPhoto } from "@/lib/types";
@@ -12,6 +13,7 @@ interface DraftLibraryProps {
   hasActiveApiKey: boolean;
   focusedDraftId: number | null;
   onDraftsChanged: (next: DraftPost[]) => void;
+  onComposeFinishedPost: (seed: ComposeFinishedPostSeed) => void;
   onMissingApiKey: () => void;
   onNotify: (msg: string) => void;
 }
@@ -35,6 +37,7 @@ export function DraftLibrary({
   hasActiveApiKey,
   focusedDraftId,
   onDraftsChanged,
+  onComposeFinishedPost,
   onMissingApiKey,
   onNotify,
 }: DraftLibraryProps) {
@@ -384,6 +387,16 @@ export function DraftLibrary({
               onSelectPreviewImage={setEditorCover}
               referenceAnalysis={activeDraft.referenceAnalysis}
               onSaveDraft={handleSaveCurrent}
+              onComposeFinishedPost={() =>
+                onComposeFinishedPost({
+                  sourceModule: "draft",
+                  sourceDraftId: activeDraft.id,
+                  title: editorValue.title,
+                  body: editorValue.body,
+                  tags: editorValue.tags,
+                  preselectedUrls: editorCover ? [editorCover] : [],
+                })
+              }
               saveLabel="保存修改"
               saving={saving}
               onMissingApiKey={onMissingApiKey}

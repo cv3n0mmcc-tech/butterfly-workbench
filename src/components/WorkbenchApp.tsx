@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  BookOpenCheck,
   Bot,
   Camera,
   FileText,
@@ -12,7 +13,12 @@ import {
   Sparkles,
 } from "lucide-react";
 import { AgentDefinitionDialog } from "./AgentDefinitionDialog";
+import {
+  ComposeFinishedPostDialog,
+  type ComposeFinishedPostSeed,
+} from "./ComposeFinishedPostDialog";
 import { DraftLibrary } from "./DraftLibrary";
+import { FinishedPostsLibrary } from "./FinishedPostsLibrary";
 import { HotspotDigest } from "./HotspotDigest";
 import { InspirationChat } from "./InspirationChat";
 import { ManualHotspotDialog } from "./ManualHotspotDialog";
@@ -25,6 +31,7 @@ import type {
   AnalysisQuestion,
   ChatSession,
   DraftPost,
+  FinishedPost,
   HotspotItem,
   PostPhoto,
   PublicAppSettings,
@@ -35,6 +42,7 @@ export type WorkbenchTab =
   | "photos"
   | "hotspots"
   | "chat"
+  | "finished"
   | "drafts";
 
 export interface InitialWorkbenchData {
@@ -45,6 +53,7 @@ export interface InitialWorkbenchData {
   questions: AnalysisQuestion[];
   hotspots: HotspotItem[];
   drafts: DraftPost[];
+  finishedPosts: FinishedPost[];
   chatSessions: ChatSession[];
 }
 
@@ -53,6 +62,7 @@ const TAB_TITLE: Record<WorkbenchTab, string> = {
   photos: "帖子配图",
   hotspots: "卖货日报",
   chat: "灵感共创",
+  finished: "成品文案",
   drafts: "草稿库",
 };
 
@@ -76,6 +86,9 @@ export function WorkbenchApp({
     initialData.hotspots
   );
   const [drafts, setDrafts] = useState<DraftPost[]>(initialData.drafts);
+  const [finishedPosts, setFinishedPosts] = useState<FinishedPost[]>(
+    initialData.finishedPosts
+  );
   const [chatSessions, setChatSessions] = useState<ChatSession[]>(
     initialData.chatSessions
   );
@@ -84,6 +97,12 @@ export function WorkbenchApp({
   );
 
   const [focusedDraftId, setFocusedDraftId] = useState<number | null>(null);
+  const [focusedFinishedPostId, setFocusedFinishedPostId] = useState<
+    number | null
+  >(null);
+  const [composeDialogOpen, setComposeDialogOpen] = useState(false);
+  const [composeSeed, setComposeSeed] =
+    useState<ComposeFinishedPostSeed | null>(null);
   const [preselectedChatHotspot, setPreselectedChatHotspot] =
     useState<HotspotItem | null>(null);
 
@@ -97,6 +116,14 @@ export function WorkbenchApp({
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoCatchupTriggeredRef = useRef(false);
+
+  const openComposeFinishedPost = useCallback(
+    (seed: ComposeFinishedPostSeed) => {
+      setComposeSeed(seed);
+      setComposeDialogOpen(true);
+    },
+    []
+  );
 
   const notify = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -254,6 +281,21 @@ export function WorkbenchApp({
               <li>
                 <button
                   type="button"
+                  id="nav-tab-finished"
+                  className="wb-nav-btn"
+                  aria-current={activeTab === "finished" ? "page" : undefined}
+                  onClick={() => setActiveTab("finished")}
+                >
+                  <span className="wb-nav-btn-left">
+                    <BookOpenCheck size={16} />
+                    <span>成品文案</span>
+                  </span>
+                  <span className="wb-nav-count">{finishedPosts.length}</span>
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
                   id="nav-tab-drafts"
                   className="wb-nav-btn"
                   aria-current={activeTab === "drafts" ? "page" : undefined}
@@ -353,6 +395,7 @@ export function WorkbenchApp({
               onDraftSaved={(created) => {
                 setDrafts((prev) => [created, ...prev]);
               }}
+              onComposeFinishedPost={openComposeFinishedPost}
               onMissingApiKey={handleMissingApiKey}
               onNotify={notify}
             />
@@ -369,6 +412,12 @@ export function WorkbenchApp({
                 setActiveCoverUrl(url);
                 notify("已设为当前帖子封面预览");
               }}
+              onComposeWithPhoto={(photo) =>
+                openComposeFinishedPost({
+                  sourceModule: "photos",
+                  preselectedPhotoIds: [photo.id],
+                })
+              }
               onMissingApiKey={handleMissingApiKey}
               onNotify={notify}
             />
@@ -397,6 +446,7 @@ export function WorkbenchApp({
                 setActiveTab("chat");
                 notify(`已挂载「${hotspot.industryTag}」卖货逻辑`);
               }}
+              onComposeFinishedPost={openComposeFinishedPost}
               onMissingApiKey={handleMissingApiKey}
               onNotify={notify}
             />
@@ -416,6 +466,28 @@ export function WorkbenchApp({
               onClearPreselectedHotspot={() => setPreselectedChatHotspot(null)}
               onSessionsChanged={setChatSessions}
               onDraftSaved={(saved) => setDrafts((prev) => [saved, ...prev])}
+              onComposeFinishedPost={openComposeFinishedPost}
+              onMissingApiKey={handleMissingApiKey}
+              onNotify={notify}
+            />
+          </div>
+
+          <div hidden={activeTab !== "finished"}>
+            <FinishedPostsLibrary
+              finishedPosts={finishedPosts}
+              photos={photos}
+              hasActiveApiKey={settings.hasActiveApiKey}
+              focusedFinishedPostId={focusedFinishedPostId}
+              onClearFocusedFinishedPost={() => setFocusedFinishedPostId(null)}
+              onFinishedPostsChanged={setFinishedPosts}
+              onPhotosChanged={setPhotos}
+              onRequestCompose={() =>
+                openComposeFinishedPost({
+                  sourceModule: "manual",
+                  preselectedUrls: activeCoverUrl ? [activeCoverUrl] : [],
+                })
+              }
+              onOpenPhotoStudio={() => setActiveTab("photos")}
               onMissingApiKey={handleMissingApiKey}
               onNotify={notify}
             />
@@ -428,6 +500,7 @@ export function WorkbenchApp({
               hasActiveApiKey={settings.hasActiveApiKey}
               focusedDraftId={focusedDraftId}
               onDraftsChanged={setDrafts}
+              onComposeFinishedPost={openComposeFinishedPost}
               onMissingApiKey={handleMissingApiKey}
               onNotify={notify}
             />
@@ -436,6 +509,23 @@ export function WorkbenchApp({
       </main>
 
       {/* Dialogs */}
+      <ComposeFinishedPostDialog
+        open={composeDialogOpen}
+        seed={composeSeed}
+        photos={photos}
+        drafts={drafts}
+        onClose={() => setComposeDialogOpen(false)}
+        onPhotosChanged={setPhotos}
+        onSaved={(created) => {
+          setFinishedPosts((prev) => [created, ...prev]);
+          setFocusedFinishedPostId(created.id);
+          setActiveTab("finished");
+          notify("已合成小红书成品文案并保存至「成品文案」");
+        }}
+        onOpenPhotoStudio={() => setActiveTab("photos")}
+        onNotify={notify}
+      />
+
       <SettingsDialog
         open={settingsOpen}
         onClose={() => {
